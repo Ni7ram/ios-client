@@ -36,9 +36,11 @@ class CdnByPassTest: XCTestCase, @unchecked Sendable {
     var cdnByPassExp: XCTestExpectation!
     var cdnReceived = false
     var requestUrl: String?
+    var clock: VirtualClock!
 
     override func setUp() {
         requestUrl = nil
+        clock = VirtualClock()
         for i in 1..<20 {
             numbers.append(Int64(100 * i))
         }
@@ -99,6 +101,7 @@ class CdnByPassTest: XCTestCase, @unchecked Sendable {
         // 10 attempts without cdn by pass (till)
         // 1 with cdn by pass
         XCTAssertEqual(13, splitsChangesHits)
+        XCTAssertFalse(clock.backoffs.isEmpty)
 
         let semaphore = DispatchSemaphore(value: 0)
         client.destroy(completion: {
@@ -196,6 +199,7 @@ class CdnByPassTest: XCTestCase, @unchecked Sendable {
         let key: Key = Key(matchingKey: userKey)
         let builder = DefaultSplitFactoryBuilder()
         _ = builder.setHttpClient(httpClient)
+        _ = builder.setClock(clock)
         _ = builder.setReachabilityChecker(ReachabilityMock())
         _ = builder.setTestDatabase(TestingHelper.createTestDatabase(name: "test"))
         return builder.setApiKey(apiKey).setKey(key)

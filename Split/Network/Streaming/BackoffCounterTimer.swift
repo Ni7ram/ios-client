@@ -16,11 +16,13 @@ protocol BackoffCounterTimer {
 class DefaultBackoffCounterTimer: BackoffCounterTimer, @unchecked Sendable {
     private let reconnectBackoffCounter: ReconnectBackoffCounter
     private let queue = DispatchQueue(label: "split-backoff-timer")
-    private let timersQueue = DispatchQueue.general
+    private let clock: SdkClock
     private var workItem: DispatchWorkItem?
     private var isScheduled: Atomic<Bool> = Atomic(false)
 
-    init(reconnectBackoffCounter: ReconnectBackoffCounter) {
+    init(reconnectBackoffCounter: ReconnectBackoffCounter,
+         clock: SdkClock = SystemClock()) {
+        self.clock = clock
         self.reconnectBackoffCounter = reconnectBackoffCounter
     }
 
@@ -49,7 +51,7 @@ class DefaultBackoffCounterTimer: BackoffCounterTimer, @unchecked Sendable {
         })
         let delayInSeconds = reconnectBackoffCounter.getNextRetryTime()
         Logger.d("Retrying reconnection in \(delayInSeconds) seconds")
-        timersQueue.asyncAfter(deadline: DispatchTime.now() + Double(delayInSeconds), execute: workItem)
+        clock.scheduleBackoff(after: Double(delayInSeconds), work: workItem)
         self.workItem = workItem
     }
 }

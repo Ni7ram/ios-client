@@ -62,11 +62,29 @@ class DefaultPeriodicTimer: PeriodicTimer, @unchecked Sendable {
 
 protocol SdkClock {
     func makePeriodicTimer(deadline deadlineInSecs: Int, interval intervalInSecs: Int) -> PeriodicTimer
+    /// Blocks the calling thread while waiting for the next retry
+    func backoffSleep(seconds: Double)
+    /// Runs a retry after the backoff time
+    func scheduleBackoff(after seconds: Double, work: DispatchWorkItem)
+    /// Runs one-shot work, like a timeout, once the time is reached
+    func schedule(after seconds: Double, work: @escaping @Sendable () -> Void)
 }
 
 struct SystemClock: SdkClock {
     func makePeriodicTimer(deadline deadlineInSecs: Int, interval intervalInSecs: Int) -> PeriodicTimer {
         return DefaultPeriodicTimer(deadline: deadlineInSecs, interval: intervalInSecs)
+    }
+
+    func backoffSleep(seconds: Double) {
+        Thread.sleep(forTimeInterval: seconds)
+    }
+
+    func scheduleBackoff(after seconds: Double, work: DispatchWorkItem) {
+        DispatchQueue.general.asyncAfter(deadline: .now() + seconds, execute: work)
+    }
+
+    func schedule(after seconds: Double, work: @escaping @Sendable () -> Void) {
+        DispatchQueue(label: "split-clock-scheduled").asyncAfter(deadline: .now() + seconds, execute: work)
     }
 }
 
@@ -167,7 +185,8 @@ class PeriodicSplitsSyncWorker: BasePeriodicSyncWorker, @unchecked Sendable {
          ruleBasedSegmentsChangeProcessor: RuleBasedSegmentChangeProcessor,
          timer: PeriodicTimer,
          eventsManager: SplitEventsManager,
-         splitConfig: SplitClientConfig) {
+         splitConfig: SplitClientConfig,
+         clock: SdkClock = SystemClock()) {
 
         self.splitFetcher = splitFetcher
         self.splitsStorage = splitsStorage
@@ -180,7 +199,8 @@ class PeriodicSplitsSyncWorker: BasePeriodicSyncWorker, @unchecked Sendable {
                                            splitChangeProcessor: splitChangeProcessor,
                                            ruleBasedSegmentsChangeProcessor: ruleBasedSegmentsChangeProcessor,
                                            generalInfoStorage: generalInfoStorage,
-                                           splitConfig: splitConfig)
+                                           splitConfig: splitConfig,
+                                           clock: clock)
         super.init(timer: timer,
                    eventsManager: eventsManager)
     }

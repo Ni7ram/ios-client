@@ -19,6 +19,12 @@ class SyncManagerBuilder: @unchecked Sendable {
     private var byKeyFacade: ByKeyFacade?
     private var broadcasterChannel: SyncEventBroadcaster?
     private var notificationHelper: NotificationHelper = DefaultNotificationHelper.instance
+    private var clock: SdkClock = SystemClock()
+
+    func setClock(_ clock: SdkClock) -> SyncManagerBuilder {
+        self.clock = clock
+        return self
+    }
 
     func setUserKey(_ userKey: String) -> SyncManagerBuilder {
         self.userKey = userKey
@@ -95,7 +101,7 @@ class SyncManagerBuilder: @unchecked Sendable {
 
     private func buildSseBackoffTimer(config: SplitClientConfig) -> BackoffCounterTimer {
         let sseBackoffCounter = DefaultReconnectBackoffCounter(backoffBase: config.pushRetryBackoffBase)
-        return DefaultBackoffCounterTimer(reconnectBackoffCounter: sseBackoffCounter)
+        return DefaultBackoffCounterTimer(reconnectBackoffCounter: sseBackoffCounter, clock: clock)
     }
 
     private func buildSseHttpClient(config: SplitClientConfig,

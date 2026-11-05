@@ -217,6 +217,7 @@ class SplitComponentFactory {
             .setSynchronizer(try getSynchronizer())
             .setNotificationHelper(notificationHelper ?? DefaultNotificationHelper.instance)
             .setSyncBroadcaster(try getSyncEventBroadcaster())
+            .setClock(clock)
             .setSplitConfig(splitClientConfig).build()
         catalog.add(component: component)
         return component

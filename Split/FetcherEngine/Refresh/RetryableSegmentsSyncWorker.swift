@@ -26,7 +26,8 @@ class RetryableMySegmentsSyncWorker: BaseRetryableSyncWorker, @unchecked Sendabl
          reconnectBackoffCounter: ReconnectBackoffCounter,
          avoidCache: Bool,
          changeNumbers: SegmentsChangeNumber,
-         syncHelper: SegmentsSyncHelper) {
+         syncHelper: SegmentsSyncHelper,
+         clock: SdkClock = SystemClock()) {
 
         self.telemetryProducer = telemetryProducer
         self.changeChecker = DefaultMySegmentsChangesChecker()
@@ -35,7 +36,8 @@ class RetryableMySegmentsSyncWorker: BaseRetryableSyncWorker, @unchecked Sendabl
         self.syncHelper = syncHelper
 
         super.init(eventsManager: eventsManager,
-                   reconnectBackoffCounter: reconnectBackoffCounter)
+                   reconnectBackoffCounter: reconnectBackoffCounter,
+                   clock: clock)
     }
 
     override func fetchFromRemote() throws -> Bool {
@@ -99,6 +101,7 @@ class DefaultSegmentsSyncHelper: SegmentsSyncHelper {
     private let splitConfig: SplitClientConfig
     private let userKey: String
     private let changeChecker: MySegmentsChangesChecker
+    private let clock: SdkClock
 
     private var maxAttempts: Int {
         return splitConfig.cdnByPassMaxAttempts
@@ -117,8 +120,10 @@ class DefaultSegmentsSyncHelper: SegmentsSyncHelper {
          mySegmentsStorage: ByKeyMySegmentsStorage,
          myLargeSegmentsStorage: ByKeyMySegmentsStorage,
          changeChecker: MySegmentsChangesChecker,
-         splitConfig: SplitClientConfig) {
+         splitConfig: SplitClientConfig,
+         clock: SdkClock = SystemClock()) {
 
+        self.clock = clock
         self.userKey = userKey
         self.segmentsFetcher = segmentsFetcher
         self.mySegmentsStorage = mySegmentsStorage
@@ -172,7 +177,7 @@ class DefaultSegmentsSyncHelper: SegmentsSyncHelper {
             }
             attemptCount+=1
             if attemptCount < maxAttempts {
-                Thread.sleep(forTimeInterval: backoffCounter.getNextRetryTime())
+                clock.backoffSleep(seconds: backoffCounter.getNextRetryTime())
             }
         }
         return SegmentsSyncResult(success: false,

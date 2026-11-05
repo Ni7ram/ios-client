@@ -6,24 +6,54 @@
 import Foundation
 @testable import Split
 
-/// Clock for tests: timers only fire when the test calls `advance(by:)`.
-/// Handlers run on the thread calling `advance(by:)`, in deadline order.
-/// The exception is a zero deadline, which fires on trigger like the real timer does.
+/// Clock for tests.
+/// - Timers and scheduled work only fire when the test calls `advance(by:)`, on the
+///   calling thread and in deadline order. The exception is a timer with a zero
+///   deadline, which fires on trigger like the real timer does.
+/// - Backoffs don't wait: no test needs to drive them, and a blocked thread could
+///   never be released by a test that is waiting for its result. They don't move the
+///   clock, and are recorded in `backoffs`.
 final class VirtualClock: SdkClock, @unchecked Sendable {
 
+    // Keeps retry loops from spinning while a mock keeps returning errors
+    private static let backoffYieldInSecs = 0.001
+
     fileprivate let condition = NSCondition()
-    fileprivate private(set) var nowInSecs = 0
+    fileprivate private(set) var nowInSecs = 0.0
     private var timers = [VirtualPeriodicTimer]()
+    private var recordedBackoffs = [Double]()
+
+    var backoffs: [Double] {
+        condition.lock()
+        defer { condition.unlock() }
+        return recordedBackoffs
+    }
 
     func makePeriodicTimer(deadline deadlineInSecs: Int, interval intervalInSecs: Int) -> PeriodicTimer {
-        let timer = VirtualPeriodicTimer(clock: self, deadline: deadlineInSecs, interval: intervalInSecs)
-        condition.lock()
-        timers.append(timer)
-        condition.unlock()
-        return timer
+        return addTimer(deadline: Double(deadlineInSecs), interval: intervalInSecs)
+    }
+
+    func backoffSleep(seconds: Double) {
+        record(backoff: seconds)
+        Thread.sleep(forTimeInterval: Self.backoffYieldInSecs)
+    }
+
+    func scheduleBackoff(after seconds: Double, work: DispatchWorkItem) {
+        record(backoff: seconds)
+        DispatchQueue.general.asyncAfter(deadline: .now() + Self.backoffYieldInSecs, execute: work)
+    }
+
+    func schedule(after seconds: Double, work: @escaping @Sendable () -> Void) {
+        let timer = addTimer(deadline: seconds, interval: 0)
+        timer.handler(work)
+        timer.trigger()
     }
 
     func advance(by seconds: Int) {
+        advance(by: Double(seconds))
+    }
+
+    func advance(by seconds: Double) {
         condition.lock()
         let target = nowInSecs + seconds
         while let timer = nextTimer(dueAt: target) {
@@ -53,10 +83,24 @@ final class VirtualClock: SdkClock, @unchecked Sendable {
         return true
     }
 
-    private func nextTimer(dueAt target: Int) -> VirtualPeriodicTimer? {
+    private func addTimer(deadline: Double, interval: Int) -> VirtualPeriodicTimer {
+        let timer = VirtualPeriodicTimer(clock: self, deadline: deadline, interval: interval)
+        condition.lock()
+        timers.append(timer)
+        condition.unlock()
+        return timer
+    }
+
+    private func record(backoff seconds: Double) {
+        condition.lock()
+        recordedBackoffs.append(seconds)
+        condition.unlock()
+    }
+
+    private func nextTimer(dueAt target: Double) -> VirtualPeriodicTimer? {
         return timers
-            .filter { ($0.nextFireInSecs ?? Int.max) <= target }
-            .min { ($0.nextFireInSecs ?? Int.max) < ($1.nextFireInSecs ?? Int.max) }
+            .filter { ($0.nextFireInSecs ?? Double.infinity) <= target }
+            .min { ($0.nextFireInSecs ?? Double.infinity) < ($1.nextFireInSecs ?? Double.infinity) }
     }
 
     private func areArmed(intervals: [Int]) -> Bool {
@@ -72,14 +116,14 @@ private final class VirtualPeriodicTimer: PeriodicTimer, @unchecked Sendable {
 
     let intervalInSecs: Int
     private let clock: VirtualClock
-    private let deadlineInSecs: Int
+    private let deadlineInSecs: Double
     private var timerHandler: (() -> Void)?
     private var isDestroyed = false
 
     // Protected by clock.condition
-    private(set) var nextFireInSecs: Int?
+    private(set) var nextFireInSecs: Double?
 
-    init(clock: VirtualClock, deadline deadlineInSecs: Int, interval intervalInSecs: Int) {
+    init(clock: VirtualClock, deadline deadlineInSecs: Double, interval intervalInSecs: Int) {
         self.clock = clock
         self.deadlineInSecs = deadlineInSecs
         self.intervalInSecs = intervalInSecs
@@ -92,7 +136,7 @@ private final class VirtualPeriodicTimer: PeriodicTimer, @unchecked Sendable {
             return
         }
         let firesNow = deadlineInSecs == 0
-        nextFireInSecs = clock.nowInSecs + (firesNow ? intervalInSecs : deadlineInSecs)
+        nextFireInSecs = clock.nowInSecs + (firesNow ? Double(intervalInSecs) : deadlineInSecs)
         let handler = timerHandler
         clock.condition.broadcast()
         clock.condition.unlock()
@@ -127,7 +171,7 @@ private final class VirtualPeriodicTimer: PeriodicTimer, @unchecked Sendable {
     // Called by the clock while holding the lock. Schedules the next tick and returns what to run.
     func fired() -> (() -> Void)? {
         if let next = nextFireInSecs, intervalInSecs > 0 {
-            nextFireInSecs = next + intervalInSecs
+            nextFireInSecs = next + Double(intervalInSecs)
         } else {
             nextFireInSecs = nil
         }

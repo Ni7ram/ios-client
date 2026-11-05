@@ -155,15 +155,21 @@ struct TestingHelper {
     /// Impressions are stored asynchronously and the SDK has no signal for it.
     /// Use before advancing a virtual clock to a flush.
     static func waitForStoredImpressions(in database: SplitDatabase, count: Int, timeout: TimeInterval = 5) -> Bool {
+        return waitUntil(timeout: timeout) {
+            database.impressionDao.getBy(createdAt: 200, status: StorageRecordStatus.active, maxRows: count).count >= count
+        }
+    }
+
+    /// For state changes the SDK has no signal for. Checks the condition every few milliseconds.
+    static func waitUntil(timeout: TimeInterval = 5, condition: () -> Bool) -> Bool {
         let limit = Date(timeIntervalSinceNow: timeout)
         while Date() < limit {
-            let stored = database.impressionDao.getBy(createdAt: 200, status: StorageRecordStatus.active, maxRows: count)
-            if stored.count >= count {
+            if condition() {
                 return true
             }
             Thread.sleep(forTimeInterval: 0.01)
         }
-        return false
+        return condition()
     }
 
     static func createTelemetryConfig() -> TelemetryConfig {

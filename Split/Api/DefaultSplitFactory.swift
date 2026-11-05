@@ -117,7 +117,8 @@ public class DefaultSplitFactory: NSObject, SplitFactory, @unchecked Sendable {
                                              telemetryStopwatch: params.initStopwatch,
                                              propertyValidator: components.getPropertyValidator(),
                                              timeChecker: timeChecker,
-                                             factory: self)
+                                             factory: self,
+                                             clock: params.clock)
 
         components.destroy()
 

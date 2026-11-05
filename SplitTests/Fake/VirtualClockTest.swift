@@ -160,6 +160,86 @@ class VirtualClockTest: XCTestCase {
         timer.destroy()
     }
 
+    func testBackoffSleepReturnsWithoutWaitingAndIsRecorded() {
+        let start = Date()
+
+        clock.backoffSleep(seconds: 100)
+        clock.backoffSleep(seconds: 200)
+
+        XCTAssertLessThan(Date().timeIntervalSince(start), 1)
+        XCTAssertEqual([100, 200], clock.backoffs)
+    }
+
+    func testScheduledBackoffRunsWithoutAdvanceAndIsRecorded() {
+        let ran = XCTestExpectation(description: "backoff work ran")
+
+        clock.scheduleBackoff(after: 100, work: DispatchWorkItem {
+            ran.fulfill()
+        })
+
+        wait(for: [ran], timeout: 5)
+        XCTAssertEqual([100], clock.backoffs)
+    }
+
+    func testCancelledScheduledBackoffDoesNotRun() {
+        let ran = XCTestExpectation(description: "backoff work ran")
+        ran.isInverted = true
+        let work = DispatchWorkItem {
+            ran.fulfill()
+        }
+        work.cancel()
+
+        clock.scheduleBackoff(after: 100, work: work)
+
+        wait(for: [ran], timeout: 0.05)
+    }
+
+    func testScheduledWorkRunsOnlyWhenTimeIsReached() {
+        let count = AtomicInt(0)
+        clock.schedule(after: 0.5) {
+            _ = count.getAndAdd(1)
+        }
+
+        clock.advance(by: 0.4)
+        XCTAssertEqual(0, count.value)
+
+        clock.advance(by: 0.1)
+        XCTAssertEqual(1, count.value)
+    }
+
+    func testScheduledWorkRunsOnce() {
+        let count = AtomicInt(0)
+        clock.schedule(after: 1) {
+            _ = count.getAndAdd(1)
+        }
+
+        clock.advance(by: 100)
+
+        XCTAssertEqual(1, count.value)
+    }
+
+    func testSystemClockSleepsForTheRequestedTime() {
+        let start = Date()
+
+        SystemClock().backoffSleep(seconds: 0.05)
+
+        XCTAssertGreaterThanOrEqual(Date().timeIntervalSince(start), 0.05)
+    }
+
+    func testSystemClockRunsScheduledWork() {
+        let scheduled = XCTestExpectation(description: "scheduled")
+        let backoff = XCTestExpectation(description: "backoff")
+
+        SystemClock().schedule(after: 0.01) {
+            scheduled.fulfill()
+        }
+        SystemClock().scheduleBackoff(after: 0.01, work: DispatchWorkItem {
+            backoff.fulfill()
+        })
+
+        wait(for: [scheduled, backoff], timeout: 5)
+    }
+
     private func makeTimer(deadline: Int, interval: Int) -> PeriodicTimer {
         let timer = clock.makePeriodicTimer(deadline: deadline, interval: interval)
         timer.handler { [weak self] in

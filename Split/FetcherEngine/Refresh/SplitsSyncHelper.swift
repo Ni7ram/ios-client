@@ -32,6 +32,7 @@ class SplitsSyncHelper: @unchecked Sendable {
     private let ruleBasedSegmentsChangeProcessor: RuleBasedSegmentChangeProcessor
     private let splitConfig: SplitClientConfig
     private let outdatedSplitProxyHandler: OutdatedSplitProxyHandler?
+    private let clock: SdkClock
 
     private var maxAttempts: Int {
         return splitConfig.cdnByPassMaxAttempts
@@ -51,8 +52,10 @@ class SplitsSyncHelper: @unchecked Sendable {
          splitChangeProcessor: SplitChangeProcessor,
          ruleBasedSegmentsChangeProcessor: RuleBasedSegmentChangeProcessor,
          generalInfoStorage: GeneralInfoStorage?,
-         splitConfig: SplitClientConfig) {
+         splitConfig: SplitClientConfig,
+         clock: SdkClock = SystemClock()) {
 
+        self.clock = clock
         self.splitFetcher = splitFetcher
         self.splitsStorage = splitsStorage
         self.ruleBasedSegmentsStorage = ruleBasedSegmentsStorage
@@ -160,7 +163,7 @@ class SplitsSyncHelper: @unchecked Sendable {
                                   rbsUpdated: result.rbsUpdated)
             }
 
-            Thread.sleep(forTimeInterval: backoffCounter.getNextRetryTime())
+            clock.backoffSleep(seconds: backoffCounter.getNextRetryTime())
             attemptCount+=1
         }
         return SyncResult(success: false,

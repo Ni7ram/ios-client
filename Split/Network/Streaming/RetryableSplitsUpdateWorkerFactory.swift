@@ -110,7 +110,8 @@ class DefaultSyncWorkerFactory: SyncWorkerFactory {
                                          ruleBasedSegmentChangeProcessor: ruleBasedSegmentChangeProcessor,
                                          eventsManager: eventsManager,
                                          reconnectBackoffCounter: backoffCounter,
-                                         splitConfig: splitConfig)
+                                         splitConfig: splitConfig,
+                                         clock: clock)
     }
 
     func createRetryableSplitsUpdateWorker(changeNumber: SplitsUpdateChangeNumber,
@@ -124,7 +125,8 @@ class DefaultSyncWorkerFactory: SyncWorkerFactory {
                                            changeNumber: changeNumber,
                                            eventsManager: eventsManager,
                                            reconnectBackoffCounter: reconnectBackoffCounter,
-                                           splitConfig: splitConfig)
+                                           splitConfig: splitConfig,
+                                           clock: clock)
     }
 
     func createPeriodicSplitsSyncWorker() -> PeriodicSyncWorker {
@@ -136,7 +138,7 @@ class DefaultSyncWorkerFactory: SyncWorkerFactory {
             splitChangeProcessor: splitChangeProcessor,
             ruleBasedSegmentsChangeProcessor: ruleBasedSegmentChangeProcessor,
             timer: clock.makePeriodicTimer(deadline: 0, interval: splitConfig.featuresRefreshRate),
-            eventsManager: eventsManager, splitConfig: splitConfig)
+            eventsManager: eventsManager, splitConfig: splitConfig, clock: clock)
     }
 
     func createPeriodicImpressionsRecorderWorker(
@@ -211,7 +213,8 @@ class DefaultSyncWorkerFactory: SyncWorkerFactory {
 
         return TelemetryConfigRecorderWorker(telemetryConfigRecorder: telemetryConfigRecorder,
                                              splitClientConfig: splitConfig,
-                                             telemetryConsumer: telemetryStorage)
+                                             telemetryConsumer: telemetryStorage,
+                                             clock: clock)
     }
 
     func createTelemetryStatsRecorderWorker() -> RecorderWorker? {
@@ -228,7 +231,8 @@ class DefaultSyncWorkerFactory: SyncWorkerFactory {
                                             telemetryConsumer: telemetryStorage,
                                             splitsStorage: storageContainer.splitsStorage,
                                             mySegmentsStorage: storageContainer.mySegmentsStorage,
-                                            myLargeSegmentsStorage: storageContainer.myLargeSegmentsStorage)
+                                            myLargeSegmentsStorage: storageContainer.myLargeSegmentsStorage,
+                                            clock: clock)
     }
 
     func createPeriodicTelemetryStatsRecorderWorker() -> PeriodicRecorderWorker? {
@@ -245,7 +249,8 @@ class DefaultSyncWorkerFactory: SyncWorkerFactory {
                                                                 telemetryConsumer: telemetryStorage,
                                                                 splitsStorage: storageContainer.splitsStorage,
                                                                 mySegmentsStorage: storageContainer.mySegmentsStorage,
-                                                                myLargeSegmentsStorage: storageContainer.myLargeSegmentsStorage)
+                                                                myLargeSegmentsStorage: storageContainer.myLargeSegmentsStorage,
+                                            clock: clock)
 
         let timer = clock.makePeriodicTimer(deadline: splitConfig.internalTelemetryRefreshRate,
                                            interval: splitConfig.internalTelemetryRefreshRate)
@@ -310,14 +315,16 @@ class DefaultMySegmentsSyncWorkerFactory: MySegmentsSyncWorkerFactory {
                                                    mySegmentsStorage: msByKeyStorage,
                                                    myLargeSegmentsStorage: mlsByKeyStorage,
                                                    changeChecker: DefaultMySegmentsChangesChecker(),
-                                                   splitConfig: splitConfig)
+                                                   splitConfig: splitConfig,
+                                                   clock: clock)
 
         return RetryableMySegmentsSyncWorker(telemetryProducer: telemetryProducer,
                                              eventsManager: eventsManager,
                                              reconnectBackoffCounter: mySegmentsBackoffCounter,
                                              avoidCache: avoidCache,
                                              changeNumbers: changeNumbers,
-                                             syncHelper: syncHelper)
+                                             syncHelper: syncHelper,
+                                             clock: clock)
     }
 
     func createPeriodicMySegmentsSyncWorker(forKey key: String,
@@ -331,7 +338,8 @@ class DefaultMySegmentsSyncWorkerFactory: MySegmentsSyncWorkerFactory {
                                                    mySegmentsStorage: byKeyStorage,
                                                    myLargeSegmentsStorage: byKeyLargeStorage,
                                                    changeChecker: DefaultMySegmentsChangesChecker(),
-                                                   splitConfig: splitConfig)
+                                                   splitConfig: splitConfig,
+                                                   clock: clock)
 
         return PeriodicMySegmentsSyncWorker(
             mySegmentsStorage: byKeyStorage,
