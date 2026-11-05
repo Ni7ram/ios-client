@@ -54,9 +54,13 @@ class HttpRequestManagerTestDispatcher: HttpRequestManager, @unchecked Sendable 
     private var dispatcher: HttpClientTestDispatcher
     private var streamingHandler: TestStreamResponseBindingHandler
     private var queue = DispatchQueue.reqManager
+    // Tests rely on responses not being immediate, but not on how long they take
+    private let stepLatency: Double
 
     init(dispatcher: @escaping HttpClientTestDispatcher,
-         streamingHandler: @escaping TestStreamResponseBindingHandler) {
+         streamingHandler: @escaping TestStreamResponseBindingHandler,
+         stepLatency: Double = 0.01) {
+        self.stepLatency = stepLatency
         self.dispatcher = dispatcher
         self.streamingHandler = streamingHandler
     }
@@ -64,22 +68,22 @@ class HttpRequestManagerTestDispatcher: HttpRequestManager, @unchecked Sendable 
     func addRequest(_ request: HttpRequest) {
         if let dataRequest = request as? HttpDataRequest {
             let response = dispatcher(dataRequest)
-            queue.asyncAfter(deadline: DispatchTime.now() + 0.1) { [weak self] in
+            queue.asyncAfter(deadline: DispatchTime.now() + stepLatency) { [weak self] in
                 guard let self = self else  { return }
                 dataRequest.setResponse(code: response.code)
-                self.queue.asyncAfter(deadline: DispatchTime.now() + 0.1) { [weak self] in
+                self.queue.asyncAfter(deadline: DispatchTime.now() + self.stepLatency) { [weak self] in
                     guard let self = self else  { return }
                     if let data = response.data {
                         dataRequest.notifyIncomingData(data)
                     }
-                    self.queue.asyncAfter(deadline: DispatchTime.now() + 0.1) {
+                    self.queue.asyncAfter(deadline: DispatchTime.now() + self.stepLatency) {
                         dataRequest.complete(error: response.error)
                     }
                 }
             }
 
         } else if let streamRequest = request as? HttpStreamRequest {
-            queue.asyncAfter(deadline: DispatchTime.now() + 0.2) { [weak self] in
+            queue.asyncAfter(deadline: DispatchTime.now() + stepLatency * 2) { [weak self] in
                 guard let self = self else  { return }
                 self.queue.async(flags: .barrier) { [weak self] in
                     guard let self = self else  { return }

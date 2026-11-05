@@ -97,7 +97,7 @@ class RuleBasedSegmentsIntegrationTest: XCTestCase {
         XCTAssertNotNil(firstClient, "First client not ready")
 
         // Wait for initial sync to complete
-        sleep(2)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
 
         // Create countdown latch for destroy completion
         let destroyExpectation = XCTestExpectation(description: "First client destroy completed")
@@ -126,7 +126,7 @@ class RuleBasedSegmentsIntegrationTest: XCTestCase {
         XCTAssertNotNil(secondClient, "Second client not ready")
 
         // Wait for second sync to complete
-        sleep(2)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
 
         // Create countdown latch for second client destroy completion
         let secondDestroyExpectation = XCTestExpectation(description: "Second client destroy completed")
@@ -206,7 +206,7 @@ class RuleBasedSegmentsIntegrationTest: XCTestCase {
 
     private func referencedRbsTest(change: String) {
         _ = getReadyClient()!
-        sleep(2)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
         streamingBinding?.push(message: "id:a62260de-13bb-11eb-adc1-0242ac120002") // send msg to confirm streaming connection ok
         streamingBinding?.push(message: change)
 

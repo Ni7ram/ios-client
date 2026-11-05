@@ -34,7 +34,10 @@ class SyncPostBgTest: XCTestCase {
     override func setUp() {
         let session = HttpSessionMock()
         let reqManager = HttpRequestManagerTestDispatcher(dispatcher: buildTestDispatcher(),
-                                                          streamingHandler: buildStreamingHandler())
+                                                          streamingHandler: buildStreamingHandler(),
+                                                          // The sync after coming from background
+                                                          // depends on the real time since auth
+                                                          stepLatency: 0.1)
         httpClient = DefaultHttpClient(session: session, requestManager: reqManager)
         notificationHelper = NotificationHelperStub()
         mySegmentsHitCount = 0

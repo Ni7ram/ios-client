@@ -241,6 +241,9 @@ class UserConsentModeDebugTest: XCTestCase {
         let builder = DefaultSplitFactoryBuilder()
         _ = builder.setTestDatabase(db)
         _ = builder.setHttpClient(httpClient)
+        let clock = VirtualClock()
+        clock.startFastForward()
+        _ = builder.setClock(clock)
         return builder.setApiKey(IntegrationHelper.dummyApiKey)
             .setKey(Key(matchingKey: IntegrationHelper.dummyUserKey))
             .setConfig(splitConfig).build()!

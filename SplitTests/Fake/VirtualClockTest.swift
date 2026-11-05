@@ -287,6 +287,41 @@ class VirtualClockTest: XCTestCase {
         wait(for: [ran], timeout: 0.05)
     }
 
+    func testFastForwardFiresTimersWithoutManualAdvance() {
+        let fired = XCTestExpectation(description: "timer fired twice")
+        fired.expectedFulfillmentCount = 2
+        fired.assertForOverFulfill = false
+        let timer = clock.makePeriodicTimer(deadline: 1, interval: 1)
+        timer.handler {
+            fired.fulfill()
+        }
+        timer.trigger()
+        let start = Date()
+
+        clock.startFastForward(speed: 20)
+
+        wait(for: [fired], timeout: 1)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 1)
+    }
+
+    func testFastForwardKeepsScheduledWorkInOrder() {
+        let firstRan = AtomicInt(0)
+        let firstRanBeforeSecond = AtomicInt(0)
+        let done = XCTestExpectation(description: "last work ran")
+        clock.schedule(after: 2) {
+            _ = firstRanBeforeSecond.getAndAdd(firstRan.value)
+            done.fulfill()
+        }
+        clock.schedule(after: 1) {
+            _ = firstRan.getAndAdd(1)
+        }
+
+        clock.startFastForward(speed: 20)
+
+        wait(for: [done], timeout: 1)
+        XCTAssertEqual(1, firstRanBeforeSecond.value)
+    }
+
     private func makeTimer(deadline: Int, interval: Int) -> PeriodicTimer {
         let timer = clock.makePeriodicTimer(deadline: deadline, interval: interval)
         timer.handler { [weak self] in

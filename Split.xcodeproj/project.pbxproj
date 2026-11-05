@@ -599,8 +599,6 @@
 		5B3C17252ED76BAD0068D623 /* StreamingControlTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 594F5F59253CFC2D00A945B4 /* StreamingControlTest.swift */; };
 		5B3C17262ED76BAD0068D623 /* TimersManagerMock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59ED408B24EAF86000EF7B09 /* TimersManagerMock.swift */; };
 		5B3C17272ED76BAD0068D623 /* SplitSdkUpdatePollingTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95DFD13A2608FFF600776E0A /* SplitSdkUpdatePollingTest.swift */; };
-		A1C10C000000000000000008 /* SplitSdkUpdateVirtualClockTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C10C000000000000000007 /* SplitSdkUpdateVirtualClockTest.swift */; };
-		A1C10C000000000000000009 /* SplitSdkUpdateVirtualClockTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C10C000000000000000007 /* SplitSdkUpdateVirtualClockTest.swift */; };
 		A1C10C000000000000000005 /* VirtualClockTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C10C000000000000000004 /* VirtualClockTest.swift */; };
 		A1C10C000000000000000006 /* VirtualClockTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C10C000000000000000004 /* VirtualClockTest.swift */; };
 		A1C10C000000000000000002 /* VirtualClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C10C000000000000000001 /* VirtualClock.swift */; };
@@ -2425,7 +2423,6 @@
 		95DF58F72BEC5432009220B8 /* SplitiOSUnit_3.xctestplan */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = SplitiOSUnit_3.xctestplan; sourceTree = "<group>"; };
 		95DF58F92BEE513F009220B8 /* SplitiOSUnit_4.xctestplan */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = SplitiOSUnit_4.xctestplan; sourceTree = "<group>"; };
 		95DFD13A2608FFF600776E0A /* SplitSdkUpdatePollingTest.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SplitSdkUpdatePollingTest.swift; sourceTree = "<group>"; };
-		A1C10C000000000000000007 /* SplitSdkUpdateVirtualClockTest.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SplitSdkUpdateVirtualClockTest.swift; sourceTree = "<group>"; };
 		A1C10C000000000000000004 /* VirtualClockTest.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = VirtualClockTest.swift; sourceTree = "<group>"; };
 		A1C10C000000000000000001 /* VirtualClock.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = VirtualClock.swift; sourceTree = "<group>"; };
 		95DFD140260934E400776E0A /* SdkUpdateStreamingTest.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SdkUpdateStreamingTest.swift; sourceTree = "<group>"; };
@@ -3836,7 +3833,6 @@
 				9583553F28464FD300014F0C /* SingleSyncTest.swift */,
 				596A7B612343F848004F6139 /* MySegmentUpadatedTest.swift */,
 				95DFD13A2608FFF600776E0A /* SplitSdkUpdatePollingTest.swift */,
-				A1C10C000000000000000007 /* SplitSdkUpdateVirtualClockTest.swift */,
 				596A7B642344C1EF004F6139 /* MySegmentServerErrorTest.swift */,
 				595AD1FF24DAF61700A7B750 /* FetchSpecificSplitsTest.swift */,
 				9523B8CE28622B6500AEE178 /* CdnByPassTest.swift */,
@@ -5363,7 +5359,6 @@
 				594F5F5A253CFC2D00A945B4 /* StreamingControlTest.swift in Sources */,
 				59ED408C24EAF86000EF7B09 /* TimersManagerMock.swift in Sources */,
 				95DFD13B2608FFF600776E0A /* SplitSdkUpdatePollingTest.swift in Sources */,
-				A1C10C000000000000000008 /* SplitSdkUpdateVirtualClockTest.swift in Sources */,
 				A1C10C000000000000000005 /* VirtualClockTest.swift in Sources */,
 				A1C10C000000000000000002 /* VirtualClock.swift in Sources */,
 				95118EEE281AFF8900782F33 /* MultiClientStreamingResetTest.swift in Sources */,
@@ -5751,7 +5746,6 @@
 				5B3C17252ED76BAD0068D623 /* StreamingControlTest.swift in Sources */,
 				5B3C17262ED76BAD0068D623 /* TimersManagerMock.swift in Sources */,
 				5B3C17272ED76BAD0068D623 /* SplitSdkUpdatePollingTest.swift in Sources */,
-				A1C10C000000000000000009 /* SplitSdkUpdateVirtualClockTest.swift in Sources */,
 				A1C10C000000000000000006 /* VirtualClockTest.swift in Sources */,
 				A1C10C000000000000000003 /* VirtualClock.swift in Sources */,
 				5B3C17282ED76BAD0068D623 /* MultiClientStreamingResetTest.swift in Sources */,

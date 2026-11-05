@@ -22,6 +22,11 @@ final class VirtualClock: SdkClock, @unchecked Sendable {
     fileprivate private(set) var nowInSecs = 0.0
     private var timers = [VirtualPeriodicTimer]()
     private var recordedBackoffs = [Double]()
+    private var fastForwardTimer: DispatchSourceTimer?
+
+    deinit {
+        fastForwardTimer?.cancel()
+    }
 
     var backoffs: [Double] {
         condition.lock()
@@ -47,6 +52,21 @@ final class VirtualClock: SdkClock, @unchecked Sendable {
         let timer = addTimer(deadline: seconds, interval: 0)
         timer.handler(work)
         timer.trigger()
+    }
+
+    /// Time passes by itself, faster than real time. For tests that wait for
+    /// the effects of timers, and don't need to control when they fire.
+    /// The default speed is low enough for a ready timeout of 60 seconds not
+    /// to fire during a normal SDK start, which takes less than 3 seconds.
+    func startFastForward(speed: Double = 20) {
+        let tickInSecs = 0.01
+        let timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "virtual-clock-fast-forward"))
+        timer.schedule(deadline: .now(), repeating: tickInSecs)
+        timer.setEventHandler { [weak self] in
+            self?.advance(by: speed * tickInSecs)
+        }
+        fastForwardTimer = timer
+        timer.resume()
     }
 
     func advance(by seconds: Int) {
