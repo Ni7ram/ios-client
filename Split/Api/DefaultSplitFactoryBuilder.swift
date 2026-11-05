@@ -113,6 +113,12 @@ import Foundation
         return self
     }
 
+    @discardableResult
+    func setClock(_ clock: SdkClock) -> SplitFactoryBuilder {
+        params.clock = clock
+        return self
+    }
+
     public func build() -> SplitFactory? {
         let timeChecker = TimeChecker(factoryId: DefaultSplitFactoryBuilder.factoryCounter.addAndGet(1),
                                       startTime: Date.nowMillis())
@@ -200,4 +206,5 @@ struct SplitFactoryParams {
     var config: SplitClientConfig = SplitClientConfig()
     var telemetryStorage: TelemetryStorage?
     var initStopwatch: Stopwatch = Stopwatch()
+    var clock: SdkClock = SystemClock()
 }

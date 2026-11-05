@@ -74,6 +74,7 @@ class DefaultSyncWorkerFactory: SyncWorkerFactory {
     private let splitsFilterQueryString: String
     private let flagsSpec: String
     private let telemetryProducer: TelemetryProducer?
+    private let clock: SdkClock
 
     init(userKey: String,
          splitConfig: SplitClientConfig,
@@ -83,8 +84,10 @@ class DefaultSyncWorkerFactory: SyncWorkerFactory {
          storageContainer: SplitStorageContainer,
          splitChangeProcessor: SplitChangeProcessor,
          ruleBasedSegmentChangeProcessor: RuleBasedSegmentChangeProcessor,
-         eventsManager: SplitEventsManager) {
+         eventsManager: SplitEventsManager,
+         clock: SdkClock = SystemClock()) {
 
+        self.clock = clock
         self.userKey = userKey
         self.splitConfig = splitConfig
         self.splitsFilterQueryString = splitsFilterQueryString
@@ -132,7 +135,7 @@ class DefaultSyncWorkerFactory: SyncWorkerFactory {
             ruleBasedSegmentsStorage: storageContainer.ruleBasedSegmentsStorage,
             splitChangeProcessor: splitChangeProcessor,
             ruleBasedSegmentsChangeProcessor: ruleBasedSegmentChangeProcessor,
-            timer: DefaultPeriodicTimer(interval: splitConfig.featuresRefreshRate),
+            timer: clock.makePeriodicTimer(deadline: 0, interval: splitConfig.featuresRefreshRate),
             eventsManager: eventsManager, splitConfig: splitConfig)
     }
 
@@ -149,7 +152,7 @@ class DefaultSyncWorkerFactory: SyncWorkerFactory {
                                                          impressionsPerPush: Int(splitConfig.impressionsChunkSize),
                                                          impressionsSyncHelper: syncHelper)
 
-        let timer = DefaultPeriodicTimer(deadline: 0, interval: splitConfig.impressionRefreshRate)
+        let timer = clock.makePeriodicTimer(deadline: 0, interval: splitConfig.impressionRefreshRate)
         return DefaultPeriodicRecorderWorker(timer: timer, recorderWorker: impressionWorker)
     }
 
@@ -173,7 +176,7 @@ class DefaultSyncWorkerFactory: SyncWorkerFactory {
     func createPeriodicImpressionsCountRecorderWorker() -> PeriodicRecorderWorker {
         let recorderWorker = ImpressionsCountRecorderWorker(countsStorage: storageContainer.impressionsCountStorage,
                                                             countsRecorder: apiFacade.impressionsCountRecorder)
-        let timer = DefaultPeriodicTimer(deadline: 0, interval: splitConfig.impressionsCountsRefreshRate)
+        let timer = clock.makePeriodicTimer(deadline: 0, interval: splitConfig.impressionsCountsRefreshRate)
         return DefaultPeriodicRecorderWorker(timer: timer, recorderWorker: recorderWorker)
     }
 
@@ -183,8 +186,8 @@ class DefaultSyncWorkerFactory: SyncWorkerFactory {
                                                 eventsPerPush: Int(splitConfig.eventsPerPush),
                                                 eventsSyncHelper: syncHelper)
 
-        let timer = DefaultPeriodicTimer(deadline: splitConfig.eventsFirstPushWindow,
-                                         interval: splitConfig.eventsPushRate)
+        let timer = clock.makePeriodicTimer(deadline: splitConfig.eventsFirstPushWindow,
+                                           interval: splitConfig.eventsPushRate)
         return DefaultPeriodicRecorderWorker(timer: timer, recorderWorker: eventsWorker)
     }
 
@@ -244,8 +247,8 @@ class DefaultSyncWorkerFactory: SyncWorkerFactory {
                                                                 mySegmentsStorage: storageContainer.mySegmentsStorage,
                                                                 myLargeSegmentsStorage: storageContainer.myLargeSegmentsStorage)
 
-        let timer = DefaultPeriodicTimer(deadline: splitConfig.internalTelemetryRefreshRate,
-                                         interval: splitConfig.internalTelemetryRefreshRate)
+        let timer = clock.makePeriodicTimer(deadline: splitConfig.internalTelemetryRefreshRate,
+                                           interval: splitConfig.internalTelemetryRefreshRate)
 
         return DefaultPeriodicRecorderWorker(timer: timer, recorderWorker: telemetryStatsWorker)
     }
@@ -257,8 +260,8 @@ class DefaultSyncWorkerFactory: SyncWorkerFactory {
     }
 
     func createPeriodicUniqueKeyRecorderWorker(flusherChecker: RecorderFlushChecker?) -> PeriodicRecorderWorker {
-        return DefaultPeriodicRecorderWorker(timer: DefaultPeriodicTimer(deadline: splitConfig.uniqueKeysRefreshRate,
-                                                                         interval: splitConfig.uniqueKeysRefreshRate),
+        return DefaultPeriodicRecorderWorker(timer: clock.makePeriodicTimer(deadline: splitConfig.uniqueKeysRefreshRate,
+                                                                           interval: splitConfig.uniqueKeysRefreshRate),
                                              recorderWorker: createUniqueKeyRecorderWorker(flusherChecker: flusherChecker))
     }
 }
@@ -270,13 +273,16 @@ class DefaultMySegmentsSyncWorkerFactory: MySegmentsSyncWorkerFactory {
     let mySegmentsFetcher: HttpMySegmentsFetcher
     let telemetryProducer: TelemetryProducer?
     let timeChecker: TimeChecker
+    let clock: SdkClock
 
     init(splitConfig: SplitClientConfig,
          mySegmentsStorage: MySegmentsStorage,
          myLargeSegmentsStorage: MySegmentsStorage,
          mySegmentsFetcher: HttpMySegmentsFetcher,
          telemetryProducer: TelemetryProducer?,
-         timeChecker: TimeChecker) {
+         timeChecker: TimeChecker,
+         clock: SdkClock = SystemClock()) {
+        self.clock = clock
         self.splitConfig = splitConfig
         self.mySegmentsStorage = mySegmentsStorage
         self.myLargeSegmentsStorage = myLargeSegmentsStorage
@@ -331,7 +337,7 @@ class DefaultMySegmentsSyncWorkerFactory: MySegmentsSyncWorkerFactory {
             mySegmentsStorage: byKeyStorage,
             myLargeSegmentsStorage: byKeyLargeStorage,
             telemetryProducer: telemetryProducer,
-            timer: DefaultPeriodicTimer(interval: splitConfig.segmentsRefreshRate),
+            timer: clock.makePeriodicTimer(deadline: 0, interval: splitConfig.segmentsRefreshRate),
             eventsManager: eventsManager,
             syncHelper: syncHelper)
     }

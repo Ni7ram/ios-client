@@ -60,6 +60,16 @@ class DefaultPeriodicTimer: PeriodicTimer, @unchecked Sendable {
     }
 }
 
+protocol SdkClock {
+    func makePeriodicTimer(deadline deadlineInSecs: Int, interval intervalInSecs: Int) -> PeriodicTimer
+}
+
+struct SystemClock: SdkClock {
+    func makePeriodicTimer(deadline deadlineInSecs: Int, interval intervalInSecs: Int) -> PeriodicTimer {
+        return DefaultPeriodicTimer(deadline: deadlineInSecs, interval: intervalInSecs)
+    }
+}
+
 protocol PeriodicSyncWorker {
     //    typealias SyncCompletion = (Bool) -> Void
     //    var completion: SyncCompletion? { get set }

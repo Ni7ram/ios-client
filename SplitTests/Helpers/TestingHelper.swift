@@ -152,6 +152,20 @@ struct TestingHelper {
         return CoreDataSplitDatabase(coreDataHelper: helper, timeChecker: TimeChecker.forTesting())
     }
 
+    /// Impressions are stored asynchronously and the SDK has no signal for it.
+    /// Use before advancing a virtual clock to a flush.
+    static func waitForStoredImpressions(in database: SplitDatabase, count: Int, timeout: TimeInterval = 5) -> Bool {
+        let limit = Date(timeIntervalSinceNow: timeout)
+        while Date() < limit {
+            let stored = database.impressionDao.getBy(createdAt: 200, status: StorageRecordStatus.active, maxRows: count)
+            if stored.count >= count {
+                return true
+            }
+            Thread.sleep(forTimeInterval: 0.01)
+        }
+        return false
+    }
+
     static func createTelemetryConfig() -> TelemetryConfig {
         return TelemetryConfig(streamingEnabled: true,
                                rates: nil, urlOverrides: nil, impressionsQueueSize: 9,
