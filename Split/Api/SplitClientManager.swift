@@ -207,7 +207,7 @@ class DefaultClientManager: SplitClientManager, @unchecked Sendable {
                                       syncWorkerFactory: mySegmentsSyncWorkerFactory,
                                       eventsManager: eventsManager,
                                       timeChecker: timeChecker,
-                                      timerManager: config.syncEnabled ? DefaultTimersManager() : nil)
+                                      timerManager: config.syncEnabled ? DefaultTimersManager(clock: clock) : nil)
 
         let byKeyGroup = ByKeyComponentGroup(splitClient: client,
                                              eventsManager: eventsManager,

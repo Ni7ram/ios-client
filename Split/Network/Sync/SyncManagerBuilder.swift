@@ -190,7 +190,7 @@ class SyncManagerBuilder: @unchecked Sendable {
             userKeyRegistry: byKeyFacade,
             sseAuthenticator: apiFacade.sseAuthenticator,
             broadcasterChannel: broadcasterChannel,
-            timersManager: DefaultTimersManager(),
+            timersManager: DefaultTimersManager(clock: clock),
             telemetryProducer: storageContainer.telemetryStorage,
             sseConnectionHandler: sseConnectionHandler)
 

@@ -81,7 +81,6 @@ class ReadyFromCacheTest: XCTestCase {
 
         globalCacheReadyFired.set(true)
 
-        ThreadUtils.delay(seconds: 5)
         wait(for: [readyExp], timeout: 10)
         let treatmentReady = client.getTreatment(splitName)
 
@@ -140,7 +139,6 @@ class ReadyFromCacheTest: XCTestCase {
         wait(for: [cacheReadyExp], timeout: 10)
         let treatmentCache = client.getTreatment(splitName)
 
-        ThreadUtils.delay(seconds: 1)
         wait(for: [readyExp], timeout: 10)
         let treatmentReady = client.getTreatment(splitName)
 
@@ -192,12 +190,11 @@ class ReadyFromCacheTest: XCTestCase {
             timeoutFired = true
         }
 
-        ThreadUtils.delay(seconds: 1)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
         let treatmentCache = client.getTreatment(splitName)
 
         globalCacheReadyFired.set(true)
 
-        ThreadUtils.delay(seconds: 1)
         wait(for: [readyExp], timeout: 3)
         let treatmentReady = client.getTreatment(splitName)
 
@@ -268,13 +265,12 @@ class ReadyFromCacheTest: XCTestCase {
 
             globalCacheReadyFired.set(true)
 
-            ThreadUtils.delay(seconds: 2)
             wait(for: [readyExp], timeout: 10)
             treatmentsReady.insert(client.getTreatment(splitName), at: i)
 
             globalCacheReadyFired.set(false)
             client.destroy()
-            ThreadUtils.delay(seconds: 2)
+            ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
         }
 
         XCTAssertEqual("on0", treatmentsCache[0])
@@ -355,14 +351,13 @@ class ReadyFromCacheTest: XCTestCase {
 
             globalCacheReadyFired.set(true)
 
-            ThreadUtils.delay(seconds: 2)
             wait(for: [readyExp], timeout: 10)
             treatmentsReady[i] = client.getTreatment(splitName)
             treatments1Ready[i] = client.getTreatment(split1Name)
 
             globalCacheReadyFired.set(false)
             client.destroy()
-            ThreadUtils.delay(seconds: 2)
+            ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
         }
 
         XCTAssertEqual("on0", treatmentsCache[0])
@@ -445,7 +440,6 @@ class ReadyFromCacheTest: XCTestCase {
 
         globalCacheReadyFired.set(true)
 
-        ThreadUtils.delay(seconds: 5)
         wait(for: [readyExp], timeout: 10)
 
         XCTAssertTrue(cacheReadyFired)

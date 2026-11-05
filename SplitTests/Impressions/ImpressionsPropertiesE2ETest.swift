@@ -131,7 +131,7 @@ class ImpressionsPropertiesE2ETest: XCTestCase {
                 lastDbCount = dbCount
                 lastPostedCount = postedCount
             }
-            usleep(500_000)
+            usleep(100_000)
         }
         _ = (Date().timeIntervalSince1970 - quiescenceStart) * 1000.0
 
@@ -192,7 +192,7 @@ class ImpressionsPropertiesE2ETest: XCTestCase {
         // Generate impressions
         let evaluationCount = 200
         generateImpressions(client: client, count: evaluationCount)
-        usleep(2_000_000)
+        _ = TestingHelper.waitUntil { self.queryImpressionCount() >= evaluationCount }
 
         // Verify impressions are in DB
         let impressionsBeforeFlush = queryImpressionCount()
@@ -274,7 +274,7 @@ class ImpressionsPropertiesE2ETest: XCTestCase {
 
         let evaluationCountA = 200
         generateImpressions(client: clientA, count: evaluationCountA)
-        usleep(2_000_000)
+        _ = TestingHelper.waitUntil { self.queryImpressionCount() >= evaluationCountA }
 
         // Flush Client A → pop marks rows as deleted → HTTP blocks
         clientA.flush()
@@ -297,7 +297,7 @@ class ImpressionsPropertiesE2ETest: XCTestCase {
 
         let evaluationCountB = 20
         generateImpressions(client: clientB, count: evaluationCountB, startIndex: evaluationCountA)
-        usleep(2_000_000)
+        _ = TestingHelper.waitUntil { self.queryImpressionCount() >= impressionsAfterDestroy + evaluationCountB }
 
         // Flush Client B
         expectedPostedByB = impressionsAfterDestroy + evaluationCountB
@@ -798,17 +798,21 @@ class ImpressionsPropertiesE2ETest: XCTestCase {
         // Step 5-6: Client B does its own evaluations (more concurrent writes).
         generateImpressions(client: clientB, count: evaluationCountB, startIndex: evaluationCountA)
 
-        // Wait for async inserts + flush cycles to settle on both coordinators.
-        usleep(5_000_000)
-
-        // Extra flush rounds to drain anything remaining.
-        clientA.flush()
-        clientB.flush()
-        usleep(5_000_000)
-
-        clientA.flush()
-        clientB.flush()
-        usleep(3_000_000)
+        // Wait for async inserts + flush cycles to settle on both coordinators,
+        // with extra flush rounds to drain anything remaining.
+        let expectedAccountedFor = evaluationCountA + evaluationCountB
+        for _ in 0..<3 {
+            let settled = TestingHelper.waitUntil(timeout: 5, interval: 0.1) {
+                var posted = 0
+                postQueue.sync { posted = clientAPostCount + clientBPostCount }
+                return posted + self.queryImpressionCount() >= expectedAccountedFor
+            }
+            if settled {
+                break
+            }
+            clientA.flush()
+            clientB.flush()
+        }
 
         // Use a FRESH coordinator to get a clean view of the SQLite file.
         guard let helperVerify = CoreDataHelperBuilder.build(databaseName: databaseName) else {

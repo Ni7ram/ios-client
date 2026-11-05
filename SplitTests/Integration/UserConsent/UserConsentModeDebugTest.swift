@@ -81,7 +81,7 @@ class UserConsentModeDebugTest: XCTestCase {
         }
 
         // Wait for data to be stored
-        ThreadUtils.delay(seconds: 2)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
 
         // load data from db
         let imp = impDao.getBy(createdAt: -1, status: StorageRecordStatus.active, maxRows: 100)
@@ -89,7 +89,7 @@ class UserConsentModeDebugTest: XCTestCase {
 
         // Flush and wait
         client.flush()
-        ThreadUtils.delay(seconds: 2)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
 
         let semaphore = DispatchSemaphore(value: 0)
         client.destroy(completion: {
@@ -122,11 +122,11 @@ class UserConsentModeDebugTest: XCTestCase {
         }
 
         // Wait for data to be stored
-        ThreadUtils.delay(seconds: 2)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
 
         // Flush and wait
         client.flush()
-        ThreadUtils.delay(seconds: 2)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
         let impPostedBeforeEnable = impPosted
         let evePostedBeforeEnable = evePosted
 
@@ -134,7 +134,7 @@ class UserConsentModeDebugTest: XCTestCase {
         evePosted = false
 
         factory.setUserConsent(enabled: true)
-        ThreadUtils.delay(seconds: 2)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
 
         // Flush and wait
         client.flush()
@@ -177,11 +177,11 @@ class UserConsentModeDebugTest: XCTestCase {
         }
 
         // Wait for data to be stored
-        ThreadUtils.delay(seconds: 2)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
 
         // Flush and wait
         client.flush()
-        ThreadUtils.delay(seconds: 2)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
         let impPostedBeforeEnable = impPosted
         let evePostedBeforeEnable = evePosted
 
@@ -189,16 +189,16 @@ class UserConsentModeDebugTest: XCTestCase {
         evePosted = false
 
         factory.setUserConsent(enabled: false)
-        ThreadUtils.delay(seconds: 2)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
 
         // Flush and wait
         client.flush()
-        ThreadUtils.delay(seconds: 2)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
         let impPostedAfterDecline = impPosted
         let evePostedAfterDecline = evePosted
 
         factory.setUserConsent(enabled: false)
-        ThreadUtils.delay(seconds: 2)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
 
         let imp = impDao.getBy(createdAt: -1, status: StorageRecordStatus.active, maxRows: 100)
         let eve = eveDao.getBy(createdAt: -1, status: StorageRecordStatus.active, maxRows: 100)

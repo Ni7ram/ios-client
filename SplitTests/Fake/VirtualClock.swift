@@ -83,6 +83,23 @@ final class VirtualClock: SdkClock, @unchecked Sendable {
         return true
     }
 
+    /// Work is scheduled asynchronously by the SDK, so tests have to wait for it before advancing
+    func waitForScheduledWork(after seconds: Double, timeout: TimeInterval) -> Bool {
+        let limit = Date(timeIntervalSinceNow: timeout)
+        condition.lock()
+        defer { condition.unlock() }
+        while !isScheduled(after: seconds) {
+            if !condition.wait(until: limit) {
+                return isScheduled(after: seconds)
+            }
+        }
+        return true
+    }
+
+    private func isScheduled(after seconds: Double) -> Bool {
+        return timers.contains { $0.intervalInSecs == 0 && $0.deadlineInSecs == seconds && $0.nextFireInSecs != nil }
+    }
+
     private func addTimer(deadline: Double, interval: Int) -> VirtualPeriodicTimer {
         let timer = VirtualPeriodicTimer(clock: self, deadline: deadline, interval: interval)
         condition.lock()
@@ -115,8 +132,8 @@ final class VirtualClock: SdkClock, @unchecked Sendable {
 private final class VirtualPeriodicTimer: PeriodicTimer, @unchecked Sendable {
 
     let intervalInSecs: Int
+    let deadlineInSecs: Double
     private let clock: VirtualClock
-    private let deadlineInSecs: Double
     private var timerHandler: (() -> Void)?
     private var isDestroyed = false
 

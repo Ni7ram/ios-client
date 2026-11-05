@@ -240,6 +240,53 @@ class VirtualClockTest: XCTestCase {
         wait(for: [scheduled, backoff], timeout: 5)
     }
 
+    func testWaitForScheduledWorkReturnsWhenWorkIsScheduled() {
+        let clock = self.clock!
+        DispatchQueue.global().async {
+            clock.schedule(after: 4) {}
+        }
+
+        XCTAssertTrue(clock.waitForScheduledWork(after: 4, timeout: 5))
+    }
+
+    func testWaitForScheduledWorkIgnoresOtherDelays() {
+        clock.schedule(after: 3) {}
+
+        XCTAssertFalse(clock.waitForScheduledWork(after: 4, timeout: 0.01))
+    }
+
+    func testTimersManagerRunsTaskOnlyWhenTimeIsReached() {
+        let manager = DefaultTimersManager(clock: clock)
+        let ran = XCTestExpectation(description: "task ran")
+        let notBefore = XCTestExpectation(description: "task ran early")
+        notBefore.isInverted = true
+
+        manager.add(timer: .streamingDelay, task: DefaultTask(delay: 4) {
+            notBefore.fulfill()
+            ran.fulfill()
+        })
+
+        clock.advance(by: 3)
+        wait(for: [notBefore], timeout: 0.05)
+
+        clock.advance(by: 1)
+        wait(for: [ran], timeout: 5)
+    }
+
+    func testTimersManagerDoesNotRunCancelledTask() {
+        let manager = DefaultTimersManager(clock: clock)
+        let ran = XCTestExpectation(description: "task ran")
+        ran.isInverted = true
+
+        manager.add(timer: .streamingDelay, task: DefaultTask(delay: 4) {
+            ran.fulfill()
+        })
+        manager.cancel(timer: .streamingDelay)
+        clock.advance(by: 4)
+
+        wait(for: [ran], timeout: 0.05)
+    }
+
     private func makeTimer(deadline: Int, interval: Int) -> PeriodicTimer {
         let timer = clock.makePeriodicTimer(deadline: deadline, interval: interval)
         timer.handler { [weak self] in

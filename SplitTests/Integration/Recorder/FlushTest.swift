@@ -78,7 +78,6 @@ class FlushTests: XCTestCase {
         wait(for: [sdkReadyExpectation], timeout: 40)
 
         for i in 0..<10 {
-            sleep(1)
             _ = client?.getTreatment("FACUNDO_TEST")
             _ = client?.getTreatment("Test_Save_1")
             _ = client?.getTreatment("NO_EXISTING_FEATURE_\(i)")

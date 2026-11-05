@@ -29,7 +29,6 @@ class DbCipherTest: XCTestCase {
         dbHelper.performAndWait {
             insertData(dbHelper: dbHelper)
         }
-        Thread.sleep(forTimeInterval: 10)
 
         dbCipherEnc.apply()
 
