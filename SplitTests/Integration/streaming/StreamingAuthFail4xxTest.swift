@@ -41,7 +41,9 @@ class StreamingAuthFail4xxTest: XCTestCase {
 
         let key: Key = Key(matchingKey: userKey)
         let builder = DefaultSplitFactoryBuilder()
+        let clock = VirtualClock()
         _ = builder.setHttpClient(httpClient)
+        _ = builder.setClock(clock)
         _ = builder.setReachabilityChecker(ReachabilityMock())
         _ = builder.setTestDatabase(TestingHelper.createTestDatabase(name: "pepe1"))
         let factory = builder.setApiKey(apiKey).setKey(key)
@@ -63,9 +65,16 @@ class StreamingAuthFail4xxTest: XCTestCase {
             sdkReadyExpectation.fulfill()
         }
 
-        wait(for: [sdkReadyExpectation, mySegExp, splitsChgExp], timeout: 20)
-        
-        ThreadUtils.delay(seconds: 10)
+        wait(for: [sdkReadyExpectation, mySegExp], timeout: 20)
+        XCTAssertTrue(clock.waitForArmedTimers(intervals: [splitConfig.featuresRefreshRate,
+                                                           splitConfig.segmentsRefreshRate], timeout: 5))
+
+        // Authentication isn't retried on a 4xx, so the SDK keeps polling
+        for _ in 0..<5 {
+            let expectedHits = splitsChangesHits + 1
+            clock.advance(by: splitConfig.featuresRefreshRate)
+            XCTAssertTrue(TestingHelper.waitUntil { self.splitsChangesHits >= expectedHits })
+        }
 
         XCTAssertTrue(sdkReadyFired)
         XCTAssertFalse(timeOutFired)

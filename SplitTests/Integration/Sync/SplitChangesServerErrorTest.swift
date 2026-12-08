@@ -117,23 +117,39 @@ class SplitChangesServerErrorTest: XCTestCase {
         let builder = DefaultSplitFactoryBuilder()
         _ = builder.setTestDatabase(TestingHelper.createTestDatabase(name: "SplitChangesServerErrorTest"))
         _ = builder.setHttpClient(httpClient)
+        let clock = VirtualClock()
+        _ = builder.setClock(clock)
         var factory = builder.setApiKey(apiKey).setKey(key).setConfig(splitConfig).build()
-        
+
         let client = factory!.client
 
         var sdkReadyFired = false
-        
+        let sdkUpdate = XCTestExpectation(description: "SDK Update")
+
         client.on(event: SplitEvent.sdkReady) {
             sdkReadyFired = true
             sdkReady.fulfill()
         }
-        
-        wait(for: [sdkReady], timeout: 10)
 
-        for i in 0..<4 {
-            wait(for: [spExp[i]], timeout: 40)
+        client.on(event: SplitEvent.sdkUpdated) {
+            sdkUpdate.fulfill()
+        }
+
+        wait(for: [sdkReady], timeout: 10)
+        XCTAssertTrue(clock.waitForArmedTimers(intervals: [splitConfig.featuresRefreshRate], timeout: 5))
+
+        treatments.append(client.getTreatment("test_feature"))
+
+        // Two refreshes get a server error, so nothing changes
+        for i in 0..<2 {
+            clock.advance(by: splitConfig.featuresRefreshRate)
+            wait(for: [spExp[i]], timeout: 10)
             treatments.append(client.getTreatment("test_feature"))
         }
+
+        clock.advance(by: splitConfig.featuresRefreshRate)
+        wait(for: [sdkUpdate], timeout: 10)
+        treatments.append(client.getTreatment("test_feature"))
 
         XCTAssertTrue(sdkReadyFired)
 

@@ -131,7 +131,7 @@ class ImpressionsPropertiesE2ETest: XCTestCase {
                 lastDbCount = dbCount
                 lastPostedCount = postedCount
             }
-            usleep(500_000)
+            usleep(100_000)
         }
         _ = (Date().timeIntervalSince1970 - quiescenceStart) * 1000.0
 
@@ -192,7 +192,7 @@ class ImpressionsPropertiesE2ETest: XCTestCase {
         // Generate impressions
         let evaluationCount = 200
         generateImpressions(client: client, count: evaluationCount)
-        usleep(2_000_000)
+        _ = TestingHelper.waitUntil { self.queryImpressionCount() >= evaluationCount }
 
         // Verify impressions are in DB
         let impressionsBeforeFlush = queryImpressionCount()
@@ -274,7 +274,7 @@ class ImpressionsPropertiesE2ETest: XCTestCase {
 
         let evaluationCountA = 200
         generateImpressions(client: clientA, count: evaluationCountA)
-        usleep(2_000_000)
+        _ = TestingHelper.waitUntil { self.queryImpressionCount() >= evaluationCountA }
 
         // Flush Client A → pop marks rows as deleted → HTTP blocks
         clientA.flush()
@@ -297,7 +297,7 @@ class ImpressionsPropertiesE2ETest: XCTestCase {
 
         let evaluationCountB = 20
         generateImpressions(client: clientB, count: evaluationCountB, startIndex: evaluationCountA)
-        usleep(2_000_000)
+        _ = TestingHelper.waitUntil { self.queryImpressionCount() >= impressionsAfterDestroy + evaluationCountB }
 
         // Flush Client B
         expectedPostedByB = impressionsAfterDestroy + evaluationCountB

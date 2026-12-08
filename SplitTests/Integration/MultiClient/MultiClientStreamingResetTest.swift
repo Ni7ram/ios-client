@@ -42,6 +42,8 @@ class MultiClientStreamingResetTest: XCTestCase {
         sseHitCount = 0
     }
 
+    private var clock: VirtualClock!
+
     func testStress() {
         for _ in 0..<2 {
             sseHitCount = 0
@@ -94,8 +96,11 @@ class MultiClientStreamingResetTest: XCTestCase {
             let client = factory.client(key: key)
             self.clients[key] = client
             var exps = [expReady, expAuth!]
-            if delay < 1 || i == keyCount {
+            let connectsAfterDelay = delay > 0 && i == keyCount
+            if delay < 1 || connectsAfterDelay {
                 self.expSse = (XCTestExpectation(description: "Streaming \(key.matchingKey)"))
+            }
+            if delay < 1 {
                 exps.append(expSse!)
             }
 
@@ -104,6 +109,15 @@ class MultiClientStreamingResetTest: XCTestCase {
                 results[key.matchingKey] = client.getTreatment(self.splitName)
             }
             wait(for: exps, timeout: 20)
+
+            if connectsAfterDelay {
+                // Each client restarts the delay, and its task is scheduled after the auth hit
+                XCTAssertTrue(TestingHelper.waitUntil {
+                    self.clock.advance(by: delay)
+                    return self.sseHitCount > 0
+                })
+                wait(for: [expSse!], timeout: 20)
+            }
         }
 
         // defaultKey is whitelisted.
@@ -193,6 +207,8 @@ class MultiClientStreamingResetTest: XCTestCase {
         let key: Key = Key(matchingKey: defaultKey)
         let builder = DefaultSplitFactoryBuilder()
         _ = builder.setHttpClient(httpClient)
+        clock = VirtualClock()
+        _ = builder.setClock(clock)
         _ = builder.setReachabilityChecker(ReachabilityMock())
         _ = builder.setTestDatabase(splitDatabase)
 

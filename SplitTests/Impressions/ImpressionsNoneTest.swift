@@ -238,6 +238,9 @@ class ImpressionsNoneTest: XCTestCase {
         let key: Key = Key(matchingKey: userKey)
         let builder = DefaultSplitFactoryBuilder()
         _ = builder.setHttpClient(httpClient)
+        let clock = VirtualClock()
+        clock.startFastForward()
+        _ = builder.setClock(clock)
         _ = builder.setReachabilityChecker(ReachabilityMock())
         _ = builder.setTestDatabase(TestingHelper.createTestDatabase(name: "test"))
         _ = builder.setNotificationHelper(notificationHelper)
@@ -270,7 +273,7 @@ class ImpressionsNoneTest: XCTestCase {
             _ = client.getTreatment(Splits.testo2222.str)
         }
 
-        sleep(1)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
 
         // Unique keys and impressions count are saved on app bg
         // Here that situation is simulated

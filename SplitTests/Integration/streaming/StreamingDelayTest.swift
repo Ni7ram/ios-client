@@ -24,8 +24,10 @@ class StreamingDelaytTest: XCTestCase {
     let kRefreshRate = 1
 
     var testFactory: TestSplitFactory!
+    var clock: VirtualClock!
 
     override func setUp() {
+        clock = VirtualClock()
         let session = HttpSessionMock()
         let reqManager = HttpRequestManagerTestDispatcher(dispatcher: buildTestDispatcher(),
                                                           streamingHandler: buildStreamingHandler())
@@ -39,6 +41,7 @@ class StreamingDelaytTest: XCTestCase {
         let key: Key = Key(matchingKey: userKey)
         let builder = DefaultSplitFactoryBuilder()
         _ = builder.setHttpClient(httpClient)
+        _ = builder.setClock(clock)
         _ = builder.setReachabilityChecker(ReachabilityMock())
         _ = builder.setTestDatabase(TestingHelper.createTestDatabase(name: "test"))
         let factory = builder.setApiKey(apiKey).setKey(key)
@@ -46,20 +49,14 @@ class StreamingDelaytTest: XCTestCase {
 
         let client = factory.client
 
-        var time = Date().unixTimestamp()
-
         let sdkReadyExpectation = XCTestExpectation(description: "SDK READY Expectation")
 
         client.on(event: SplitEvent.sdkReady) {
             sdkReadyExpectation.fulfill()
         }
 
-        wait(for: [sdkReadyExpectation, sseExp], timeout: 10)
-
-        time = Date().unixTimestamp() - time
-
-        // Hits are not asserted because tests will fail if expectations are not fulfilled
-        XCTAssertTrue(time > 3)
+        wait(for: [sdkReadyExpectation], timeout: 10)
+        assertSseConnectsOnlyAfterDelay()
 
         let semaphore = DispatchSemaphore(value: 0)
         client.destroy(completion: {
@@ -76,6 +73,7 @@ class StreamingDelaytTest: XCTestCase {
         let key: Key = Key(matchingKey: userKey)
         let builder = DefaultSplitFactoryBuilder()
         _ = builder.setHttpClient(httpClient)
+        _ = builder.setClock(clock)
         _ = builder.setReachabilityChecker(ReachabilityMock())
         _ = builder.setTestDatabase(TestingHelper.createTestDatabase(name: "test"))
         let factory = builder.setApiKey(apiKey).setKey(key)
@@ -114,6 +112,7 @@ class StreamingDelaytTest: XCTestCase {
         let key: Key = Key(matchingKey: userKey)
         let builder = DefaultSplitFactoryBuilder()
         _ = builder.setHttpClient(httpClient)
+        _ = builder.setClock(clock)
         _ = builder.setReachabilityChecker(ReachabilityMock())
         _ = builder.setTestDatabase(TestingHelper.createTestDatabase(name: "test"))
         _ = builder.setNotificationHelper(notificationHelper)
@@ -122,31 +121,22 @@ class StreamingDelaytTest: XCTestCase {
 
         let client = factory.client
 
-        var time = Date().unixTimestamp()
-
         let sdkReadyExpectation = XCTestExpectation(description: "SDK READY Expectation")
 
         client.on(event: SplitEvent.sdkReady) {
             sdkReadyExpectation.fulfill()
         }
 
-        wait(for: [sdkReadyExpectation, sseExp], timeout: 10)
-        time = Date().unixTimestamp() - time
+        wait(for: [sdkReadyExpectation], timeout: 10)
+        assertSseConnectsOnlyAfterDelay()
 
         notificationHelper.simulateApplicationDidEnterBackground()
-        ThreadUtils.delay(seconds: 1)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
 
         sseExp = XCTestExpectation()
-        var time1 = Date().unixTimestamp()
         notificationHelper.simulateApplicationDidBecomeActive()
 
-        wait(for: [sseExp], timeout: 10)
-        time1 = Date().unixTimestamp() - time1
-
-        // Hits are not asserted because tests will fail if expectations are not fulfilled
-        XCTAssertTrue(time > 3)
-        print("TIME 1: \(time1)")
-        XCTAssertTrue(time1 > 3)
+        assertSseConnectsOnlyAfterDelay()
 
         let semaphore = DispatchSemaphore(value: 0)
         client.destroy(completion: {
@@ -163,6 +153,7 @@ class StreamingDelaytTest: XCTestCase {
         let key: Key = Key(matchingKey: userKey)
         let builder = DefaultSplitFactoryBuilder()
         _ = builder.setHttpClient(httpClient)
+        _ = builder.setClock(clock)
         _ = builder.setReachabilityChecker(ReachabilityMock())
         _ = builder.setTestDatabase(TestingHelper.createTestDatabase(name: "test"))
         _ = builder.setNotificationHelper(notificationHelper)
@@ -171,37 +162,23 @@ class StreamingDelaytTest: XCTestCase {
 
         let client = factory.client
 
-
-
-        var time = Date().unixTimestamp()
-
         let sdkReadyExpectation = XCTestExpectation(description: "SDK READY Expectation")
 
         client.on(event: SplitEvent.sdkReady) {
             sdkReadyExpectation.fulfill()
         }
 
-        wait(for: [sdkReadyExpectation, sseExp], timeout: 10)
-        time = Date().unixTimestamp() - time
+        wait(for: [sdkReadyExpectation], timeout: 10)
+        assertSseConnectsOnlyAfterDelay()
 
-        var times = [Int64]()
         for _ in 0..<10 {
             notificationHelper.simulateApplicationDidEnterBackground()
-            ThreadUtils.delay(seconds: 1)
+            ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
 
             sseExp = XCTestExpectation()
-            let time1 = Date().unixTimestamp()
             notificationHelper.simulateApplicationDidBecomeActive()
 
-            wait(for: [sseExp], timeout: 10)
-            times.append( Date().unixTimestamp() - time1)
-        }
-
-
-        XCTAssertTrue(time >= 2)
-
-        for i in 0..<10 {
-            XCTAssertTrue(times[i] >= 2)
+            assertSseConnectsOnlyAfterDelay()
         }
 
         let semaphore = DispatchSemaphore(value: 0)
@@ -211,6 +188,19 @@ class StreamingDelaytTest: XCTestCase {
         semaphore.wait()
     }
 #endif
+
+    private func assertSseConnectsOnlyAfterDelay() {
+        let delay = Double(sseConDelay)
+        XCTAssertTrue(clock.waitForScheduledWork(after: delay, timeout: 5))
+        let hitsBeforeDelay = sseHitCount
+
+        clock.advance(by: delay - 0.1)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
+        XCTAssertEqual(hitsBeforeDelay, sseHitCount)
+
+        clock.advance(by: 0.1)
+        wait(for: [sseExp], timeout: 10)
+    }
 
     private func buildTestDispatcher() -> HttpClientTestDispatcher {
         return { request in

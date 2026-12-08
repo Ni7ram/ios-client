@@ -342,8 +342,11 @@ class SplitIntegrationTests: XCTestCase {
 
         let key: Key = Key(matchingKey: matchingKey, bucketingKey: nil)
         let builder = DefaultSplitFactoryBuilder()
-        _ = builder.setTestDatabase(TestingHelper.createTestDatabase(name: "IntegrationTest"))
+        let database = TestingHelper.createTestDatabase(name: "IntegrationTest")
+        _ = builder.setTestDatabase(database)
         _ = builder.setHttpClient(httpClient)
+        let clock = VirtualClock()
+        _ = builder.setClock(clock)
         var factory = builder.setApiKey(apiKey).setKey(key).setConfig(splitConfig).build()
 
         let client = factory?.client
@@ -355,15 +358,25 @@ class SplitIntegrationTests: XCTestCase {
         }
 
         wait(for: [sdkReadyExpectation], timeout: 40)
+        XCTAssertTrue(clock.waitForArmedTimers(intervals: [splitConfig.impressionRefreshRate], timeout: 5))
 
-        for _ in 0..<2 {
+        for round in 0..<2 {
             _ = client?.getTreatment("FACUNDO_TEST")
             _ = client?.getTreatmentWithConfig("Welcome_Page_UI")
             _ = client?.getTreatments(splits: ["testing222", "NO_EXISTING_FEATURE1", "NO_EXISTING_FEATURE2"], attributes: nil)
-            sleep(2)
+            // Each post has an entry per feature, so rounds must not share a post
+            XCTAssertTrue(TestingHelper.waitForStoredImpressions(in: database, count: 3))
+            clock.advance(by: splitConfig.impressionRefreshRate)
+            let expectedEntries = (round + 1) * 3
+            XCTAssertTrue(TestingHelper.waitUntil {
+                self.impHit.reduce(0, { $0 + $1.count }) >= expectedEntries
+            })
+            XCTAssertTrue(TestingHelper.waitUntil {
+                database.impressionDao.getBy(createdAt: 200, status: StorageRecordStatus.active, maxRows: 1).isEmpty
+            })
         }
 
-        sleep(8)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
         let impCount = impHit.reduce(0, {  $0 + $1.count })
         XCTAssertEqual(6, impCount)
 

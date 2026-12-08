@@ -191,7 +191,7 @@ class SemverIntegrationTest: XCTestCase {
     }
 
     private func assertImpressions(labelCount: Int, defaultLabelCount: Int, totalCount: Int, defaultLabel: String) {
-        sleep(1)
+        _ = TestingHelper.waitForStoredImpressions(in: testDb, count: totalCount)
         let impEntities = testDb.impressionDao.getBy(createdAt: 200, status: StorageRecordStatus.active, maxRows: 100)
 
         XCTAssertEqual(labelCount, impEntities.filter { $0.label == defaultLabel }.count)
