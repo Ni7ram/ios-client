@@ -34,6 +34,13 @@ class SplitSdkTimeoutTests: XCTestCase {
         let key: Key = Key(matchingKey: matchingKey, bucketingKey: nil)
         let builder = DefaultSplitFactoryBuilder()
         _ = builder.setTestDatabase(TestingHelper.createTestDatabase(name: "pepe1"))
+        let reqManager = HttpRequestManagerTestDispatcher(dispatcher: { _ in TestDispatcherResponse(code: 500) },
+                                                          streamingHandler: { request in
+            TestStreamResponseBinding.createFor(request: request, code: 500)
+        })
+        _ = builder.setHttpClient(DefaultHttpClient(session: HttpSessionMock(), requestManager: reqManager))
+        let clock = VirtualClock()
+        _ = builder.setClock(clock)
         let factory = builder.setApiKey(apiKey).setKey(key).setConfig(splitConfig).build()
         
         let client = factory?.client
@@ -52,7 +59,17 @@ class SplitSdkTimeoutTests: XCTestCase {
             sdkReadyExpectation.fulfill()
         }
         
-        wait(for: [sdkReadyExpectation], timeout: 400000.0)
+        let notBeforeTimeout = XCTestExpectation(description: "No timeout before the configured time")
+        notBeforeTimeout.isInverted = true
+        client?.on(event: SplitEvent.sdkReadyTimedOut) {
+            notBeforeTimeout.fulfill()
+        }
+
+        clock.advance(by: 19.9)
+        wait(for: [notBeforeTimeout], timeout: 0.1)
+
+        clock.advance(by: 0.1)
+        wait(for: [sdkReadyExpectation], timeout: 10)
 
         XCTAssertFalse(sdkReadyFired)
         XCTAssertTrue(timeOutFired)

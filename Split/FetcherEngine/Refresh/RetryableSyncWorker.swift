@@ -31,10 +31,13 @@ class BaseRetryableSyncWorker: RetryableSyncWorker, @unchecked Sendable {
     private let eventsManager: SplitEventsManager
     private var isRunning: Atomic<Bool> = Atomic(false)
     private let syncQueue = DispatchQueue.general
+    private let clock: SdkClock
 
     init(eventsManager: SplitEventsManager,
-         backoffCounter: BackoffCounter) {
+         backoffCounter: BackoffCounter,
+         clock: SdkClock = SystemClock()) {
 
+        self.clock = clock
         self.eventsManager = eventsManager
         self.backoffCounter = backoffCounter
     }
@@ -70,7 +73,7 @@ class BaseRetryableSyncWorker: RetryableSyncWorker, @unchecked Sendable {
             if !success {
                 let retryTimeInSeconds = backoffCounter.getNextRetryTime()
                 Logger.d("Retrying fetch in: \(retryTimeInSeconds)")
-                ThreadUtils.delay(seconds: retryTimeInSeconds)
+                clock.backoffSleep(seconds: retryTimeInSeconds)
             }
         }
         self.isRunning.set(false)
@@ -119,7 +122,8 @@ class RetryableSplitsSyncWorker: BaseRetryableSyncWorker, @unchecked Sendable {
          ruleBasedSegmentChangeProcessor: RuleBasedSegmentChangeProcessor,
          eventsManager: SplitEventsManager,
          backoffCounter: BackoffCounter,
-         splitConfig: SplitClientConfig) {
+         splitConfig: SplitClientConfig,
+         clock: SdkClock = SystemClock()) {
 
         self.splitFetcher = splitFetcher
         self.splitsStorage = splitsStorage
@@ -132,9 +136,11 @@ class RetryableSplitsSyncWorker: BaseRetryableSyncWorker, @unchecked Sendable {
                                            splitChangeProcessor: splitChangeProcessor,
                                            ruleBasedSegmentsChangeProcessor: ruleBasedSegmentChangeProcessor,
                                            generalInfoStorage: generalInfoStorage,
-                                           splitConfig: splitConfig)
+                                           splitConfig: splitConfig,
+                                           clock: clock)
         super.init(eventsManager: eventsManager,
-                   backoffCounter: backoffCounter)
+                   backoffCounter: backoffCounter,
+                   clock: clock)
     }
 
     // MARK: INITIAL SYNC & POLLING
@@ -200,7 +206,8 @@ class RetryableSplitsUpdateWorker: BaseRetryableSyncWorker, @unchecked Sendable 
          changeNumber: SplitsUpdateChangeNumber,
          eventsManager: SplitEventsManager,
          backoffCounter: BackoffCounter,
-         splitConfig: SplitClientConfig) {
+         splitConfig: SplitClientConfig,
+         clock: SdkClock = SystemClock()) {
 
         self.splitsFetcher = splitsFetcher
         self.splitsStorage = splitsStorage
@@ -216,9 +223,11 @@ class RetryableSplitsUpdateWorker: BaseRetryableSyncWorker, @unchecked Sendable 
                                            splitChangeProcessor: splitChangeProcessor,
                                            ruleBasedSegmentsChangeProcessor: ruleBasedSegmentChangeProcessor,
                                            generalInfoStorage: generalInfoStorage,
-                                           splitConfig: splitConfig)
+                                           splitConfig: splitConfig,
+                                           clock: clock)
         super.init(eventsManager: eventsManager,
-                   backoffCounter: backoffCounter)
+                   backoffCounter: backoffCounter,
+                   clock: clock)
     }
 
     override func fetchFromRemote() throws -> Bool {

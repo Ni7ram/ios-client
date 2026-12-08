@@ -37,7 +37,11 @@ protocol TimersManager {
 
 class DefaultTimersManager: TimersManager, @unchecked Sendable {
     private let timers = ConcurrentDictionary<TimerName, CancellableTask>()
-    private let taskExecutor = TaskExecutor()
+    private let taskExecutor: TaskExecutor
+
+    init(clock: SdkClock = SystemClock()) {
+        self.taskExecutor = TaskExecutor(clock: clock)
+    }
 
     func add(timer: TimerName, task: CancellableTask) {
         timers.setValue(task, forKey: timer)

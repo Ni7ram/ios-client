@@ -11,6 +11,32 @@ import Foundation
 // PeriodicTimer and DefaultPeriodicTimer are defined in Sources/PeriodicRecorderWorker/PeriodicTimer.swift
 // and are available via @_exported import (SPM) or direct inclusion (CocoaPods).
 
+protocol SdkClock: BackoffScheduler {
+    func makePeriodicTimer(deadline deadlineInSecs: Int, interval intervalInSecs: Int) -> PeriodicTimer
+    /// Blocks the calling thread while waiting for the next retry
+    func backoffSleep(seconds: Double)
+    /// Runs one-shot work, like a timeout, once the time is reached
+    func schedule(after seconds: Double, work: @escaping @Sendable () -> Void)
+}
+
+struct SystemClock: SdkClock {
+    func makePeriodicTimer(deadline deadlineInSecs: Int, interval intervalInSecs: Int) -> PeriodicTimer {
+        return DefaultPeriodicTimer(deadline: deadlineInSecs, interval: intervalInSecs)
+    }
+
+    func backoffSleep(seconds: Double) {
+        Thread.sleep(forTimeInterval: seconds)
+    }
+
+    func scheduleBackoff(after seconds: Double, work: DispatchWorkItem) {
+        SystemBackoffScheduler().scheduleBackoff(after: seconds, work: work)
+    }
+
+    func schedule(after seconds: Double, work: @escaping @Sendable () -> Void) {
+        DispatchQueue(label: "split-clock-scheduled").asyncAfter(deadline: .now() + seconds, execute: work)
+    }
+}
+
 protocol PeriodicSyncWorker {
     //    typealias SyncCompletion = (Bool) -> Void
     //    var completion: SyncCompletion? { get set }
@@ -108,7 +134,8 @@ class PeriodicSplitsSyncWorker: BasePeriodicSyncWorker, @unchecked Sendable {
          ruleBasedSegmentsChangeProcessor: RuleBasedSegmentChangeProcessor,
          timer: PeriodicTimer,
          eventsManager: SplitEventsManager,
-         splitConfig: SplitClientConfig) {
+         splitConfig: SplitClientConfig,
+         clock: SdkClock = SystemClock()) {
 
         self.splitFetcher = splitFetcher
         self.splitsStorage = splitsStorage
@@ -121,7 +148,8 @@ class PeriodicSplitsSyncWorker: BasePeriodicSyncWorker, @unchecked Sendable {
                                            splitChangeProcessor: splitChangeProcessor,
                                            ruleBasedSegmentsChangeProcessor: ruleBasedSegmentsChangeProcessor,
                                            generalInfoStorage: generalInfoStorage,
-                                           splitConfig: splitConfig)
+                                           splitConfig: splitConfig,
+                                           clock: clock)
         super.init(timer: timer,
                    eventsManager: eventsManager)
     }

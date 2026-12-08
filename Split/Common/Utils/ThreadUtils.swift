@@ -77,10 +77,19 @@ class DefaultTask: CancellableTask, @unchecked Sendable {
 }
 
 struct TaskExecutor {
+    private let clock: SdkClock
+
+    init(clock: SdkClock = SystemClock()) {
+        self.clock = clock
+    }
+
     func run(_ task: CancellableTask) {
-        DispatchQueue.global().asyncAfter(deadline: .now() + task.delay) {
-            if !task.isCancelled {
-                task.work()
+        clock.schedule(after: task.delay) {
+            // Tasks can block, so they don't run on the clock's thread
+            DispatchQueue.global().async {
+                if !task.isCancelled {
+                    task.work()
+                }
             }
         }
     }

@@ -42,6 +42,7 @@ class TestSplitFactory: SplitFactory {
 
     var splitConfig: SplitClientConfig = TestingHelper.basicStreamingConfig()
     var httpClient: HttpClient?
+    var clock: SdkClock = SystemClock()
     var synchronizer: Synchronizer!
     var synchronizerSpy: SynchronizerSpy {
         return synchronizer as! SynchronizerSpy
@@ -128,7 +129,8 @@ class TestSplitFactory: SplitFactory {
                                                          storageContainer: storageContainer,
                                                          splitChangeProcessor: DefaultSplitChangeProcessor(filterBySet: nil),
                                                          ruleBasedSegmentChangeProcessor: DefaultRuleBasedSegmentChangeProcessor(),
-                                                         eventsManager: eventsManager)
+                                                         eventsManager: eventsManager,
+                                                         clock: clock)
 
         let impressionsTracker = DefaultImpressionsTracker(splitConfig: splitConfig,
                                                            splitApiFacade: apiFacade,
@@ -187,7 +189,8 @@ class TestSplitFactory: SplitFactory {
             myLargeSegmentsStorage: storageContainer.myLargeSegmentsStorage,
             mySegmentsFetcher: apiFacade.mySegmentsFetcher,
             telemetryProducer: storageContainer.telemetryStorage,
-            timeChecker: TimeChecker.forTesting())
+            timeChecker: TimeChecker.forTesting(),
+            clock: clock)
 
         let logger = DefaultValidationMessageLogger()
         let propertyValidator = DefaultPropertyValidator(anyValueValidator: DefaultAnyValueValidator(), validationLogger: logger)
@@ -230,7 +233,8 @@ class TestSplitFactory: SplitFactory {
                                              mySegmentsSyncWorkerFactory: mySegmentsSyncWorkerFactory,
                                              telemetryStopwatch: nil,
                                              propertyValidator: propertyValidator,
-                                             timeChecker: TimeChecker.forTesting())
+                                             timeChecker: TimeChecker.forTesting(),
+                                             clock: clock)
     }
 
     func client(matchingKey: String) -> SplitClient {

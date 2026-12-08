@@ -80,7 +80,7 @@ class UserConsentModeOptimizedTest: XCTestCase {
         evaluate(client: client)
 
         // Wait for data to be stored
-        ThreadUtils.delay(seconds: 2)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
 
         // load data from db
         let imp = impDao.getBy(createdAt: -1, status: StorageRecordStatus.active, maxRows: 100)
@@ -88,7 +88,7 @@ class UserConsentModeOptimizedTest: XCTestCase {
 
         // Flush and wait
         client.flush()
-        ThreadUtils.delay(seconds: 2)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
 
         XCTAssertFalse(impPosted)
         XCTAssertFalse(countPosted)
@@ -117,11 +117,11 @@ class UserConsentModeOptimizedTest: XCTestCase {
         evaluate(client: client)
 
         // Wait for data to be stored
-        ThreadUtils.delay(seconds: 2)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
 
         // Flush and wait
         client.flush()
-        ThreadUtils.delay(seconds: 2)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
         let impPostedBeforeEnable = impPosted
         let countPostedBeforeEnable = countPosted
 
@@ -131,7 +131,7 @@ class UserConsentModeOptimizedTest: XCTestCase {
         impExp = XCTestExpectation()
         countExp = XCTestExpectation()
         factory.setUserConsent(enabled: true)
-        ThreadUtils.delay(seconds: 2)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
 
         // Flush and wait
         client.flush()
@@ -171,11 +171,11 @@ class UserConsentModeOptimizedTest: XCTestCase {
         evaluate(client: client)
 
         // Wait for data to be stored
-        ThreadUtils.delay(seconds: 2)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
 
         // Flush and wait
         client.flush()
-        ThreadUtils.delay(seconds: 2)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
         let impPostedBeforeEnable = impPosted
         let countPostedBeforeEnable = countPosted
 
@@ -183,16 +183,16 @@ class UserConsentModeOptimizedTest: XCTestCase {
         countPosted = false
 
         factory.setUserConsent(enabled: false)
-        ThreadUtils.delay(seconds: 2)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
 
         // Flush and wait
         client.flush()
-        ThreadUtils.delay(seconds: 2)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
         let impPostedAfterDecline = impPosted
         let countPostedAfterDecline = countPosted
 
         factory.setUserConsent(enabled: false)
-        ThreadUtils.delay(seconds: 2)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
 
         let imp = impDao.getBy(createdAt: -1, status: StorageRecordStatus.active, maxRows: 100)
         let eve = countDao.getBy(createdAt: -1, status: StorageRecordStatus.active, maxRows: 100)
@@ -249,6 +249,9 @@ class UserConsentModeOptimizedTest: XCTestCase {
         let builder = DefaultSplitFactoryBuilder()
         _ = builder.setTestDatabase(db)
         _ = builder.setHttpClient(httpClient)
+        let clock = VirtualClock()
+        clock.startFastForward()
+        _ = builder.setClock(clock)
         _ = builder.setNotificationHelper(notificationHelper)
         return builder.setApiKey(IntegrationHelper.dummyApiKey)
             .setKey(Key(matchingKey: IntegrationHelper.dummyUserKey))

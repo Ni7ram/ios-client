@@ -129,27 +129,45 @@ class MySegmentUpdatedTest: XCTestCase {
         
         let key: Key = Key(matchingKey: matchingKey, bucketingKey: nil)
         let builder = DefaultSplitFactoryBuilder()
-        _ = builder.setTestDatabase(TestingHelper.createTestDatabase(name: "GralIntegrationTest"))
+        let database = TestingHelper.createTestDatabase(name: "GralIntegrationTest")
+        _ = builder.setTestDatabase(database)
         _ = builder.setHttpClient(httpClient)
+        let clock = VirtualClock()
+        _ = builder.setClock(clock)
         var factory = builder.setApiKey(apiKey).setKey(key).setConfig(splitConfig).build()
-        
+
         let client = factory!.client
 
         var sdkReadyFired = false
-        
+        var sdkUpdate: XCTestExpectation?
+
         client.on(event: SplitEvent.sdkReady) {
             sdkReadyFired = true
             sdkReady.fulfill()
         }
 
-        wait(for: [sdkReady], timeout: 20)
+        client.on(event: SplitEvent.sdkUpdated) {
+            sdkUpdate?.fulfill()
+        }
 
-        for i in 0..<4 {
-            wait(for: [sgExp[i]], timeout: 20)
+        wait(for: [sdkReady], timeout: 20)
+        XCTAssertTrue(clock.waitForArmedTimers(intervals: [splitConfig.segmentsRefreshRate,
+                                                           splitConfig.impressionRefreshRate], timeout: 5))
+
+        treatments.append(client.getTreatment(splitName))
+        for i in 1..<4 {
+            let update = XCTestExpectation(description: "SDK Update \(i)")
+            sdkUpdate = update
+            clock.advance(by: splitConfig.segmentsRefreshRate)
+            wait(for: [update], timeout: 10)
             treatments.append(client.getTreatment(splitName))
         }
 
-        wait(for: [impExp], timeout: 40)
+        XCTAssertTrue(TestingHelper.waitForStoredImpressions(in: database, count: 4))
+
+        // Reach the impressions refresh rate
+        clock.advance(by: splitConfig.impressionRefreshRate - 3 * splitConfig.segmentsRefreshRate)
+        wait(for: [impExp], timeout: 10)
 
         XCTAssertTrue(sdkReadyFired)
 

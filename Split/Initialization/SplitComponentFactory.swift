@@ -52,8 +52,11 @@ class SplitComponentFactory {
     private var catalog = SplitComponentCatalog()
     private let validationLogger = DefaultValidationMessageLogger()
     private let timeChecker: TimeChecker
+    private let clock: SdkClock
 
-    init(splitClientConfig: SplitClientConfig, apiKey: String, userKey: String, timeChecker: TimeChecker) {
+    init(splitClientConfig: SplitClientConfig, apiKey: String, userKey: String, timeChecker: TimeChecker,
+         clock: SdkClock = SystemClock()) {
+        self.clock = clock
         self.timeChecker = timeChecker
         self.splitClientConfig = splitClientConfig
         self.apiKey = apiKey
@@ -214,6 +217,7 @@ class SplitComponentFactory {
             .setSynchronizer(try getSynchronizer())
             .setNotificationHelper(notificationHelper ?? DefaultNotificationHelper.instance)
             .setSyncBroadcaster(try getSyncEventBroadcaster())
+            .setClock(clock)
             .setSplitConfig(splitClientConfig).build()
         catalog.add(component: component)
         return component
@@ -360,7 +364,8 @@ extension SplitComponentFactory {
                                                            myLargeSegmentsStorage: storageContainer.myLargeSegmentsStorage,
                                                            mySegmentsFetcher: try getSplitApiFacade().mySegmentsFetcher,
                                                            telemetryProducer: storageContainer.telemetryStorage,
-                                                           timeChecker: timeChecker)
+                                                           timeChecker: timeChecker,
+                                                           clock: clock)
         catalog.add(component: component)
         return component
     }
@@ -375,7 +380,8 @@ extension SplitComponentFactory {
             storageContainer: try getSplitStorageContainer(),
             splitChangeProcessor: DefaultSplitChangeProcessor(filterBySet: splitClientConfig.bySetsFilter()),
             ruleBasedSegmentChangeProcessor: DefaultRuleBasedSegmentChangeProcessor(),
-            eventsManager: getSplitEventsManagerCoordinator())
+            eventsManager: getSplitEventsManagerCoordinator(),
+            clock: clock)
         catalog.add(component: component)
         return component
     }

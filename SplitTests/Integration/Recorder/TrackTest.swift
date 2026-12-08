@@ -119,8 +119,11 @@ class TrackTest: XCTestCase {
 
         let key: Key = Key(matchingKey: matchingKey, bucketingKey: nil)
         let builder: DefaultSplitFactoryBuilder = DefaultSplitFactoryBuilder()
-        _ = builder.setTestDatabase(TestingHelper.createTestDatabase(name: "TrackTest"))
+        let database = TestingHelper.createTestDatabase(name: "TrackTest")
+        _ = builder.setTestDatabase(database)
         _ = builder.setHttpClient(httpClient)
+        let clock = VirtualClock()
+        _ = builder.setClock(clock)
         var factory = builder.setApiKey(apiKey).setKey(key).setConfig(splitConfig)
             .build()
         
@@ -134,26 +137,48 @@ class TrackTest: XCTestCase {
         }
         
         wait(for: [sdkReady], timeout: 20)
+        XCTAssertTrue(clock.waitForArmedTimers(intervals: [splitConfig.eventsPushRate], timeout: 5))
+
+        // Failed events go back to the storage asynchronously, so a refresh
+        // can find nothing to send. Time advances until the expected hit arrives.
+        let refreshUntilHit: (Int) -> Void = { hit in
+            let hitReceived = {
+                DispatchQueue.test.sync { self.reqTrackIndex > hit }
+            }
+            for _ in 0..<100 {
+                clock.advance(by: splitConfig.eventsPushRate)
+                if TestingHelper.waitUntil(timeout: 0.05, condition: hitReceived) {
+                    self.wait(for: [self.trExp[hit]], timeout: 5)
+                    return
+                }
+            }
+            XCTFail("Hit not received: \(hit)")
+        }
 
         for i in 0..<5 {
             _ = client.track(trafficType: "custom", eventType: "event1", value: Double(i), properties: ["value": i])
         }
-        wait(for: [trExp[0]], timeout: 10)
+        XCTAssertTrue(TestingHelper.waitForStoredEvents(in: database, count: 5))
+        refreshUntilHit(0)
         trackCounts.append(trackHits.count)
 
         for i in 0..<5 {
             _ = client.track(trafficType: "custom", eventType: "event2", value: Double(i), properties: ["value": i])
         }
-        wait(for: [trExp[1]], timeout: 10)
+        XCTAssertTrue(TestingHelper.waitForStoredEvents(in: database, count: 5))
+        refreshUntilHit(1)
         trackCounts.append(trackHits.count)
 
         for i in 0..<5 {
             _ = client.track(trafficType: "custom", eventType: "event3", value: Double(i), properties: ["value": i])
         }
-        wait(for: [trExp[2], trExp[3]], timeout: 40)
+        XCTAssertTrue(TestingHelper.waitForStoredEvents(in: database, count: 5))
+        refreshUntilHit(2)
+        refreshUntilHit(3)
         trackCounts.append(trackHits.count)
 
-        wait(for: [trExp[4], trExp[5]], timeout: 40)
+        refreshUntilHit(4)
+        refreshUntilHit(5)
         trackCounts.append(trackHits.count)
 
         XCTAssertTrue(sdkReadyFired)
