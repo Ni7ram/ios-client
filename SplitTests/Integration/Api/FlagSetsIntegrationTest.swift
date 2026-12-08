@@ -685,12 +685,12 @@ class FlagSetsIntegrationTests: XCTestCase {
 
         // Wait for db update
         wait(for: [pollingExps![0]], timeout: 3)
-        ThreadUtils.delay(seconds: 2)
+        _ = TestingHelper.waitUntil { sdkUpdateFiredCount >= 1 }
         let updateCountBeforeNot = sdkUpdateFiredCount
         // Update sets again (set_1, set_2)
         streamingHelper.pushSplitsMessage(TestingData.kFlagSetsNotification2)
 
-        ThreadUtils.delay(seconds: 2)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
 
         let split1Change02 = testDb.splitDao.getAll().filter { $0.name == "workm" }
 
@@ -794,6 +794,11 @@ class FlagSetsIntegrationTests: XCTestCase {
         let builder = DefaultSplitFactoryBuilder()
         _ = builder.setTestDatabase(testDb)
         _ = builder.setHttpClient(httpClient)
+        if refreshRate > -1 {
+            let clock = VirtualClock()
+            clock.startFastForward()
+            _ = builder.setClock(clock)
+        }
         factory = builder.setApiKey(apiKey).setKey(key).setConfig(splitConfig).build()
 
         let client = factory?.client

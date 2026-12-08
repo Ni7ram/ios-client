@@ -145,6 +145,8 @@ class MySegmentUpdateTest: XCTestCase {
         // 2. Setup Factory, Network & Client
         let testFactory = TestSplitFactory(userKey: userKey)
         testFactory.createHttpClient(dispatcher: dispatcher, streamingHandler: buildStreamingHandler())
+        let clock = VirtualClock()
+        testFactory.clock = clock
         try testFactory.buildSdk(polling: true)
         let client = testFactory.client
         
@@ -157,7 +159,13 @@ class MySegmentUpdateTest: XCTestCase {
         XCTAssertEqual(sdkReadyFired, false)
         
         // 3. Test
-        wait(for: [sdkReady, membershipsHit], timeout: 20)
+        wait(for: [sdkReady], timeout: 5)
+        let refreshRate = testFactory.splitConfig.segmentsRefreshRate
+        XCTAssertTrue(clock.waitForArmedTimers(intervals: [refreshRate], timeout: 5))
+        for _ in 0..<3 {
+            clock.advance(by: refreshRate)
+        }
+        wait(for: [membershipsHit], timeout: 5)
         
         // Cleanup
         destroy(client)
@@ -191,6 +199,8 @@ class MySegmentUpdateTest: XCTestCase {
         // 2. Setup Factory, Network & Client
         let testFactory = TestSplitFactory(userKey: userKey)
         testFactory.createHttpClient(dispatcher: dispatcher, streamingHandler: buildStreamingHandler())
+        let clock = VirtualClock()
+        testFactory.clock = clock
         try testFactory.buildSdk(polling: true)
         let client = testFactory.client
         
@@ -202,10 +212,11 @@ class MySegmentUpdateTest: XCTestCase {
         wait(for: [segmentsHit], timeout: 3)
         XCTAssertEqual(sdkReadyFired, false)
         
-        // Inverted expectation
-        let waitExp = XCTestExpectation(description: "Just waiting")
-        waitExp.isInverted = true
-        wait(for: [waitExp], timeout: 15)
+        wait(for: [sdkReady], timeout: 5)
+        let refreshRate = testFactory.splitConfig.segmentsRefreshRate
+        XCTAssertTrue(clock.waitForArmedTimers(intervals: [refreshRate], timeout: 5))
+        clock.advance(by: 15)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
         
         // MARK: Key part
         XCTAssertEqual(membershipsHit, 1, "After 15 seconds it should hit /memberships just once")
@@ -268,6 +279,8 @@ class MySegmentUpdateTest: XCTestCase {
         
         _ = builder.setTestDatabase(splitDatabase)
         _ = builder.setHttpClient(httpClient)
+        let clock = VirtualClock()
+        _ = builder.setClock(clock)
         var factory = builder.setApiKey(apiKey).setKey(key).setConfig(splitConfig).build()
         let client = factory?.client
         
@@ -287,9 +300,9 @@ class MySegmentUpdateTest: XCTestCase {
         wait(for: [cacheReadyExp, sdkReady], timeout: 3)
         
         // MARK: Key part
-        let waitExp = XCTestExpectation(description: "Just waiting")
-        waitExp.isInverted = true // Inverted expectation
-        wait(for: [waitExp], timeout: 6)
+        XCTAssertTrue(clock.waitForArmedTimers(intervals: [splitConfig.segmentsRefreshRate], timeout: 5))
+        clock.advance(by: 6)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
         
         XCTAssertEqual(membershipsHit, 1, "After 15 seconds it should hit /memberships just once")
         
@@ -354,6 +367,8 @@ class MySegmentUpdateTest: XCTestCase {
         
         _ = builder.setTestDatabase(splitDatabase)
         _ = builder.setHttpClient(httpClient)
+        let clock = VirtualClock()
+        _ = builder.setClock(clock)
         var factory = builder.setApiKey(apiKey).setKey(key).setConfig(splitConfig).build()
         let client = factory?.client
         
@@ -370,9 +385,9 @@ class MySegmentUpdateTest: XCTestCase {
         wait(for: [segmentsHit, cacheReadyExp, sdkReady], timeout: 4)
         
         // MARK: Key part
-        let waitExp = XCTestExpectation(description: "Just waiting")
-        waitExp.isInverted = true // Inverted expectation
-        wait(for: [waitExp], timeout: 10)
+        XCTAssertTrue(clock.waitForArmedTimers(intervals: [splitConfig.segmentsRefreshRate], timeout: 5))
+        clock.advance(by: 10)
+        XCTAssertTrue(TestingHelper.waitUntil { membershipsHit > 2 })
         
         XCTAssertGreaterThan(membershipsHit, 2, "After 15 seconds, if segments are used, SDK should hit /memberships many times")
         
@@ -499,6 +514,8 @@ class MySegmentUpdateTest: XCTestCase {
         
         _ = builder.setTestDatabase(splitDatabase)
         _ = builder.setHttpClient(httpClient)
+        let clock = VirtualClock()
+        _ = builder.setClock(clock)
         var factory = builder.setApiKey(apiKey).setKey(key).setConfig(splitConfig).build()
         let client = factory?.client
         
@@ -521,17 +538,21 @@ class MySegmentUpdateTest: XCTestCase {
         wait(for: [cacheReadyExp, sdkReady], timeout: 4)
         
         // MARK: Key part
-        var waitExp = XCTestExpectation(description: "Just waiting")
-        waitExp.isInverted = true // Inverted expectation
-        wait(for: [waitExp], timeout: 5)
+        XCTAssertTrue(clock.waitForArmedTimers(intervals: [splitConfig.segmentsRefreshRate], timeout: 5))
+        clock.advance(by: 5)
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs)
         XCTAssertEqual(membershipsHit, 1, "After some time, if segments are not used, SDK shouldn't hit /memberships")
         
         // MARK: Key part 2
         json = IntegrationHelper.loadSplitChangeFileJson(name: "splitchanges_1", sourceClass: IntegrationHelper()) // splitChanges, now WITH Segments
         
-        waitExp = XCTestExpectation(description: "Just waiting")
-        waitExp.isInverted = true // Inverted expectation
-        wait(for: [waitExp, sdkUpdateExp], timeout: 5)
+        clock.advance(by: splitConfig.featuresRefreshRate)
+        wait(for: [sdkUpdateExp], timeout: 5)
+        // Segments in use are updated asynchronously after the event
+        XCTAssertTrue(TestingHelper.waitUntil {
+            clock.advance(by: splitConfig.segmentsRefreshRate)
+            return membershipsHit > 2
+        })
         XCTAssertGreaterThan(membershipsHit, 2, "If new flags with segments arrive, the mechanism should be restarted and SDK should hit /memberships many times again")
         
         // Cleanup

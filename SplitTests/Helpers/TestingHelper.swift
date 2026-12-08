@@ -152,6 +152,36 @@ struct TestingHelper {
         return CoreDataSplitDatabase(coreDataHelper: helper, timeChecker: TimeChecker.forTesting())
     }
 
+    /// Real wait for asserting that something did not happen, where there is no signal to wait for.
+    static let settleTimeInSecs = 0.2
+
+    /// Impressions are stored asynchronously and the SDK has no signal for it.
+    /// Use before advancing a virtual clock to a flush.
+    static func waitForStoredImpressions(in database: SplitDatabase, count: Int, timeout: TimeInterval = 5) -> Bool {
+        return waitUntil(timeout: timeout) {
+            database.impressionDao.getBy(createdAt: 200, status: StorageRecordStatus.active, maxRows: count).count >= count
+        }
+    }
+
+    /// Events are stored asynchronously and the SDK has no signal for it.
+    static func waitForStoredEvents(in database: SplitDatabase, count: Int, timeout: TimeInterval = 5) -> Bool {
+        return waitUntil(timeout: timeout) {
+            database.eventDao.getBy(createdAt: -1, status: StorageRecordStatus.active, maxRows: count).count >= count
+        }
+    }
+
+    /// For state changes the SDK has no signal for. Checks the condition every few milliseconds.
+    static func waitUntil(timeout: TimeInterval = 5, interval: TimeInterval = 0.01, condition: () -> Bool) -> Bool {
+        let limit = Date(timeIntervalSinceNow: timeout)
+        while Date() < limit {
+            if condition() {
+                return true
+            }
+            Thread.sleep(forTimeInterval: interval)
+        }
+        return condition()
+    }
+
     static func createTelemetryConfig() -> TelemetryConfig {
         return TelemetryConfig(streamingEnabled: true,
                                rates: nil, urlOverrides: nil, impressionsQueueSize: 9,

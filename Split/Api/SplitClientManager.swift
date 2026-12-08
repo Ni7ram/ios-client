@@ -38,6 +38,7 @@ class DefaultClientManager: SplitClientManager, @unchecked Sendable {
     private let fallbackTreatmentsCalculator: FallbackTreatmentsCalculator
     
     private let timeChecker: TimeChecker
+    private let clock: SdkClock
 
     init(config: SplitClientConfig,
          key: Key,
@@ -53,8 +54,10 @@ class DefaultClientManager: SplitClientManager, @unchecked Sendable {
          mySegmentsSyncWorkerFactory: MySegmentsSyncWorkerFactory,
          telemetryStopwatch: Stopwatch?,
          propertyValidator: PropertyValidator,
-         timeChecker: TimeChecker) {
+         timeChecker: TimeChecker,
+         clock: SdkClock = SystemClock()) {
 
+        self.clock = clock
         self.timeChecker = timeChecker
         self.defaultKey = key
         self.apiFacade = apiFacade
@@ -148,7 +151,7 @@ class DefaultClientManager: SplitClientManager, @unchecked Sendable {
 
     private func createClient(forKey key: Key) -> SplitClient {
 
-        let eventsManager = DefaultSplitEventsManager(config: config, timeChecker: timeChecker)
+        let eventsManager = DefaultSplitEventsManager(config: config, timeChecker: timeChecker, clock: clock)
         let treatmentManager = buildTreatmentManager(key: key, eventsManager: eventsManager)
 
 
@@ -199,7 +202,7 @@ class DefaultClientManager: SplitClientManager, @unchecked Sendable {
                                       syncWorkerFactory: mySegmentsSyncWorkerFactory,
                                       eventsManager: eventsManager,
                                       timeChecker: timeChecker,
-                                      timerManager: config.syncEnabled ? DefaultTimersManager() : nil)
+                                      timerManager: config.syncEnabled ? DefaultTimersManager(clock: clock) : nil)
 
         let byKeyGroup = ByKeyComponentGroup(splitClient: client,
                                              eventsManager: eventsManager,

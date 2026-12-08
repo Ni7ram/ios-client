@@ -12,15 +12,30 @@ public protocol BackoffCounterTimer {
     func cancel()
 }
 
+/// Where the retry wait is scheduled. Injectable so tests don't have to wait in real time.
+public protocol BackoffScheduler {
+    func scheduleBackoff(after seconds: Double, work: DispatchWorkItem)
+}
+
+public struct SystemBackoffScheduler: BackoffScheduler {
+    public init() {}
+
+    public func scheduleBackoff(after seconds: Double, work: DispatchWorkItem) {
+        DispatchQueue.global(qos: .default).asyncAfter(deadline: .now() + seconds, execute: work)
+    }
+}
+
 public class DefaultBackoffCounterTimer: BackoffCounterTimer, @unchecked Sendable {
     private let backoffCounter: BackoffCounter
     private let queue = DispatchQueue(label: "split-backoff-timer")
-    private let timersQueue = DispatchQueue.global(qos: .default)
+    private let scheduler: BackoffScheduler
     private var workItem: DispatchWorkItem?
     private var isScheduled: Bool = false
     private let scheduleLock = NSLock()
 
-    public init(backoffCounter: BackoffCounter) {
+    public init(backoffCounter: BackoffCounter,
+                scheduler: BackoffScheduler = SystemBackoffScheduler()) {
+        self.scheduler = scheduler
         self.backoffCounter = backoffCounter
     }
 
@@ -50,7 +65,7 @@ public class DefaultBackoffCounterTimer: BackoffCounterTimer, @unchecked Sendabl
         })
         let delayInSeconds = backoffCounter.getNextRetryTime()
         Logger.d("Retrying reconnection in \(delayInSeconds) seconds")
-        timersQueue.asyncAfter(deadline: DispatchTime.now() + Double(delayInSeconds), execute: workItem)
+        scheduler.scheduleBackoff(after: Double(delayInSeconds), work: workItem)
         self.workItem = workItem
     }
 }

@@ -103,7 +103,7 @@ class StreamingSplitKillTest: XCTestCase {
                                                          timestamp: numbers[0],
                                                          changeNumber: numbers[0]))
 
-        ThreadUtils.delay(seconds: 2.0) // The server should not be hit here
+        ThreadUtils.delay(seconds: TestingHelper.settleTimeInSecs) // The server should not be hit here
         let treatmentOldKill = client.getTreatment(splitName)
 
         XCTAssertEqual("on", treatmentReady)

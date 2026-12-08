@@ -59,7 +59,8 @@ public class DefaultSplitFactory: NSObject, SplitFactory, @unchecked Sendable {
         let components = SplitComponentFactory(splitClientConfig: params.config,
                                                apiKey: params.apiKey,
                                                userKey: params.key.matchingKey,
-                                               timeChecker: timeChecker)
+                                               timeChecker: timeChecker,
+                                               clock: params.clock)
 
         // Creating Events Manager first speeds up init process
         let eventsManager = components.getSplitEventsManagerCoordinator()
@@ -115,7 +116,8 @@ public class DefaultSplitFactory: NSObject, SplitFactory, @unchecked Sendable {
                                              mySegmentsSyncWorkerFactory: mySegmentsSyncWorkerFactory,
                                              telemetryStopwatch: params.initStopwatch,
                                              propertyValidator: components.getPropertyValidator(),
-                                             timeChecker: timeChecker)
+                                             timeChecker: timeChecker,
+                                             clock: params.clock)
 
         components.destroy()
 

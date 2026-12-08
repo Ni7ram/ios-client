@@ -36,7 +36,9 @@ class StreamingConnFail5xxTest: XCTestCase, @unchecked Sendable {
 
         let key: Key = Key(matchingKey: userKey)
         let builder = DefaultSplitFactoryBuilder()
+        let clock = VirtualClock()
         _ = builder.setHttpClient(httpClient)
+        _ = builder.setClock(clock)
         _ = builder.setReachabilityChecker(ReachabilityMock())
         _ = builder.setTestDatabase(TestingHelper.createTestDatabase(name: "test"))
         let factory = builder.setApiKey(apiKey).setKey(key)
@@ -63,6 +65,7 @@ class StreamingConnFail5xxTest: XCTestCase, @unchecked Sendable {
         XCTAssertTrue(sdkReadyFired)
         XCTAssertFalse(timeOutFired)
         XCTAssertEqual(3, sseConnHits)
+        XCTAssertFalse(clock.backoffs.isEmpty)
         XCTAssertTrue(isSseConnected)
 
         let semaphore = DispatchSemaphore(value: 0)

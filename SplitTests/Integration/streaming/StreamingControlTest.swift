@@ -168,7 +168,7 @@ class StreamingControlTest: XCTestCase {
     }
 
     private func wait() {
-        ThreadUtils.delay(seconds: Double(self.kRefreshRate) * 2.0)
+        ThreadUtils.delay(seconds: 0.5)
     }
 
     private func splitChanges() -> String {

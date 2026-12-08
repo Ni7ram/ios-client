@@ -13,10 +13,13 @@ class TelemetryConfigRecorderWorker: RecorderWorker, @unchecked Sendable {
     private let configRecorder: HttpTelemetryConfigRecorder
     private let telemetryConsumer: TelemetryConsumer
     private let splitConfig: SplitClientConfig
+    private let clock: SdkClock
 
     init(telemetryConfigRecorder: HttpTelemetryConfigRecorder,
          splitClientConfig: SplitClientConfig,
-         telemetryConsumer: TelemetryStorage) {
+         telemetryConsumer: TelemetryStorage,
+         clock: SdkClock = SystemClock()) {
+        self.clock = clock
         self.configRecorder = telemetryConfigRecorder
         self.telemetryConsumer = telemetryConsumer
         self.splitConfig = splitClientConfig
@@ -26,7 +29,7 @@ class TelemetryConfigRecorderWorker: RecorderWorker, @unchecked Sendable {
         var sendCount = 1
         while !send() && sendCount < ServiceConstants.retryCount {
             sendCount+=1
-            ThreadUtils.delay(seconds: ServiceConstants.retryTimeInSeconds)
+            clock.backoffSleep(seconds: ServiceConstants.retryTimeInSeconds)
         }
     }
 

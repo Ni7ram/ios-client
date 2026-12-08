@@ -221,6 +221,9 @@ class MetadataEventsTests: XCTestCase, @unchecked Sendable {
         let builder = DefaultSplitFactoryBuilder()
         _ = builder.setTestDatabase(TestingHelper.createTestDatabase(name: "SplitChangesTest"))
         _ = builder.setHttpClient(httpClient)
+        let clock = VirtualClock()
+        clock.startFastForward()
+        _ = builder.setClock(clock)
         factory = builder.setApiKey(apiKey).setKey(key).setConfig(splitConfig).build()
         let client = factory!.client
         

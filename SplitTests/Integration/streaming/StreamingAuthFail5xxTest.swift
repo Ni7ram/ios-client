@@ -46,7 +46,9 @@ class StreamingAuthFail5xxTest: XCTestCase {
 
         let key: Key = Key(matchingKey: userKey)
         let builder = DefaultSplitFactoryBuilder()
+        let clock = VirtualClock()
         _ = builder.setHttpClient(httpClient)
+        _ = builder.setClock(clock)
         _ = builder.setReachabilityChecker(ReachabilityMock())
         _ = builder.setTestDatabase(TestingHelper.createTestDatabase(name: "test"))
         let factory = builder.setApiKey(apiKey).setKey(key)
@@ -73,6 +75,7 @@ class StreamingAuthFail5xxTest: XCTestCase {
         XCTAssertTrue(sdkReadyFired)
         XCTAssertFalse(timeOutFired)
         XCTAssertEqual(3, sseAuthHits)
+        XCTAssertFalse(clock.backoffs.isEmpty)
         XCTAssertEqual(1, sseConnHits)
         XCTAssertTrue(isSseAuth)
         XCTAssertTrue(isSseConnected)

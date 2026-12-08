@@ -64,27 +64,45 @@ class SplitChangesTest: XCTestCase {
         
         let key: Key = Key(matchingKey: kMatchingKey, bucketingKey: nil)
         let builder = DefaultSplitFactoryBuilder()
-        _ = builder.setTestDatabase(TestingHelper.createTestDatabase(name: "SplitChangesTest"))
+        let database = TestingHelper.createTestDatabase(name: "SplitChangesTest")
+        _ = builder.setTestDatabase(database)
         _ = builder.setHttpClient(httpClient)
+        let clock = VirtualClock()
+        _ = builder.setClock(clock)
         factory = builder.setApiKey(apiKey).setKey(key).setConfig(splitConfig).build()
-        
+
         let client = factory!.client
 
         var sdkReadyFired = false
-        
+        var sdkUpdate: XCTestExpectation?
+
         client.on(event: SplitEvent.sdkReady) {
             sdkReadyFired = true
             sdkReady.fulfill()
         }
-        
-        wait(for: [sdkReady], timeout: 30)
 
-        for i in 0..<4 {
-            wait(for: [spExp[i]], timeout: 30)
+        client.on(event: SplitEvent.sdkUpdated) {
+            sdkUpdate?.fulfill()
+        }
+
+        wait(for: [sdkReady], timeout: 30)
+        XCTAssertTrue(clock.waitForArmedTimers(intervals: [splitConfig.featuresRefreshRate,
+                                                           splitConfig.impressionRefreshRate], timeout: 5))
+
+        treatments.append(client.getTreatment("test_feature"))
+        for i in 1..<4 {
+            let update = XCTestExpectation(description: "SDK Update \(i)")
+            sdkUpdate = update
+            clock.advance(by: splitConfig.featuresRefreshRate)
+            wait(for: [update], timeout: 10)
             treatments.append(client.getTreatment("test_feature"))
         }
 
-        wait(for: [impExp], timeout: 40)
+        XCTAssertTrue(TestingHelper.waitForStoredImpressions(in: database, count: 4))
+
+        // Reach the impressions refresh rate
+        clock.advance(by: splitConfig.impressionRefreshRate - 3 * splitConfig.featuresRefreshRate)
+        wait(for: [impExp], timeout: 10)
 
 
         let impLis0 = impressions[IntegrationHelper.buildImpressionKey(key: kMatchingKey,
